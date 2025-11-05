@@ -1,6 +1,7 @@
 ## **Neural Phase Locking**
 
 Neural phase locking is the synchronization of neuronal firing with the timing of an external stimulus, such as a sound wave. In simpler terms, it's when neurons fire at a specific point in the cycle of a rhythmic stimulus, helping the brain process temporal information and making it easier for different parts of the brain to communicate and coordinate. This process is fundamental in auditory perception, aiding in tasks like sound localization, and is also being explored for its potential role in cognitive functions like attention and learning.  [1, 2, 3, 4, 5, 6, 7, 8, 9]  
+
 **Key aspects of neural phase locking** 
 
 * **Neuronal synchronization**: Individual neurons, or groups of neurons, synchronize their electrical activity to the rhythm of an external stimulus. They don't necessarily fire on every cycle, but when they do, it's at the same point (phase) in the stimulus cycle. [1, 2, 8, 9]  
