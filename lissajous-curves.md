@@ -32,7 +32,7 @@ Where: 
 
 **Applications**  
 
-* **Audio analysis**: Used on oscilloscopes to analyze the phase relationship between two audio channels of a 
+* **Audio analysis**: Used on oscilloscopes to analyze the phase relationship between two audio channels of a stereo signal.
 
 * **Signal distortion**: Can help detect signal distortion (like clipping) by showing how the pattern deviates from its expected shape. 
 
