@@ -48,5 +48,5 @@ Where: 
 [5] https://www.physics.wisc.edu/ingersollmuseum/exhibits/waves/lissajous/
 [6] https://www.historyofinformation.com/detail.php?id=3263
 [7] https://web.ma.utexas.edu/users/m408s/m408d/CurrentWeb/LM10-1-6.php
-[8] https://en.wikipedia.org/wiki/Lissajous_curve
+[8] https://en.wikipedia.org/wiki/Lissajous_curve  
 [9] https://resources.pcb.cadence.com/blog/how-to-read-lissajous-curves-on-oscilloscopes
