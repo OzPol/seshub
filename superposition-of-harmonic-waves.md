@@ -31,7 +31,9 @@ https://youtu.be/4Gy0IgoTRy4
 
 - **Light waves**: When two light waves are in phase, they can produce a brighter area. When out of phase, they can produce a darker area, a principle used in applications like interferometers. 
 
-- **Harmonic oscillators**: When a particle is subjected to two or more simple harmonic oscillations simultaneously, its resulting motion is the sum of the individual motions. [1, 7, 8, 9, 10]  
+- **Harmonic oscillators**: When a particle is subjected to two or more simple harmonic oscillations simultaneously, its resulting motion is the sum of the individual motions.
+
+[1, 7, 8, 9, 10]  
 
 
 [1] http://www1.lasalle.edu/~blum/p106wks/pl106_SoundSuperposition.htm
