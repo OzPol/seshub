@@ -8,7 +8,8 @@ Lissajous curves are the trajectories of a point in two-dimensional sinusoidal m
 * **Frequency ratio**: The ratio of the two oscillation frequencies determines the curve's complexity. 
 
   * When the ratio is a rational number, the curve is closed. 
-	* When the frequencies are equal, the curve is an ellipse or a straight line, depending on the phase difference. 
+
+  * When the frequencies are equal, the curve is an ellipse or a straight line, depending on the phase difference. 
 
 * **Phase shift**: The phase difference between the two signals affects the curve's final appearance. 
 
