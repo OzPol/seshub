@@ -67,6 +67,20 @@ h3 { font-size: .91rem; font-weight: 660; }
   align-items: center;
   justify-content: space-between;
 }
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.theme-toggle:hover { background: var(--accent-bg); border-color: var(--border-strong); }
+.theme-toggle .sun-icon, html[data-theme="dark"] .theme-toggle .moon-icon { display: none; }
+html[data-theme="dark"] .theme-toggle .sun-icon { display: block; }
 .brand { display: inline-flex; align-items: center; gap: 11px; color: var(--ink); text-decoration: none; font-weight: 730; letter-spacing: -.03em; font-size: 1.18rem; }
 .brand-icon {
   display: flex;
@@ -263,6 +277,7 @@ input[type="range"]:disabled { cursor: default; }
 @media (max-width: 740px) {
   .topbar-inner, main { width: calc(100% - 24px); }
   .topbar-inner { min-height: 56px; }
+  .theme-toggle { width: 35px; height: 35px; }
   .intro { margin-block: 23px 18px; }
   .intro p { font-size: .9rem; }
   .preset-grid { gap: 6px; }

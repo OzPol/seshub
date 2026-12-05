@@ -74,12 +74,14 @@ function status(id: string, message: string, error = false) {
 
 function loadTheme() {
   const key = 'sideband-theme';
-  const button = byId('theme');
+  const button = byId<HTMLButtonElement>('theme');
   let mode = 'light';
   try { mode = localStorage.getItem(key) === 'dark' ? 'dark' : 'light'; } catch {}
   const display = () => {
     document.documentElement.dataset.theme = mode;
-    button.textContent = mode === 'dark' ? 'Light mode' : 'Dark mode';
+    const label = mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    button.setAttribute('aria-label', label);
+    button.title = label;
   };
   button.addEventListener('click', () => {
     mode = mode === 'dark' ? 'light' : 'dark';
