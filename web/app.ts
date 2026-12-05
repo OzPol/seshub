@@ -6,6 +6,10 @@ import { encodeWav, presetState, rhythmPattern, trackTiming } from './modules/sy
 import { Transport, decodeClip, startMicrophone } from './modules/audio.ts';
 import { drawSignal, waveformOverview } from './modules/plot.ts';
 import { mountControls, showRhythm } from './modules/controls.ts';
+import {
+  makeSavedMix, maxSettingsBytes, parseSettings, readSavedMixes, restoreSavedMix, settingsFilename, writeSavedMixes
+} from './modules/saved.ts';
+import type { SavedMix } from './modules/saved.ts';
 
 const byId = <ElementType extends HTMLElement = HTMLElement>(id: string): ElementType => {
   const element = document.getElementById(id);
@@ -28,9 +32,14 @@ let playing: SignalSource | null = null;
 let playRequest = 0;
 let renderVersion = 0;
 let renderTimer: ReturnType<typeof setTimeout> | undefined;
+let rendering = false;
+let renderNext: { revision: number; requestedPlay: number | null } | null = null;
 let recorder: Recording | null = null;
 let captureKind: 'upload' | 'mic' | null = null;
 let modified = false;
+let savedTitle: string | null = null;
+let savedMixes: SavedMix[] = [];
+let saveDraft: SavedMix | null = null;
 let worker: Worker;
 
 interface PendingRequest {
@@ -151,9 +160,13 @@ function showMeasurements(record: SignalRecord | null) {
       tempo.append(button, document.createTextNode(' '));
     }
   } else tempo.textContent = 'Unclear';
+  byId('peak-value').textContent = record ? dB(record.stats.peak) : '—';
+  showWindow(record);
+}
+
+function showWindow(record: SignalRecord | null) {
   const strongest = record?.window.components[0];
   byId('tone-value').textContent = strongest ? strongest.hz.toFixed(1) + ' Hz' : '—';
-  byId('peak-value').textContent = record ? dB(record.stats.peak) : '—';
   byId('model-label').textContent = record ? secs(record.window.startSeconds) : 'Selected window';
   drawEquation(record);
 }
@@ -165,6 +178,7 @@ function showSignal() {
   button('view-clip').disabled = !records.clip;
   byId('signal-source').textContent = record
     ? (view === 'mix' ? 'Studio mix' : record.name) + ' · ' + secs(record.samples.length / record.sampleRate)
+      + (record.stereo ? ' · Stereo' : '')
     : 'Studio mix';
   const cursor = input('window-start');
   cursor.disabled = !record;
@@ -182,8 +196,8 @@ function showSignal() {
 
 function showMixer() {
   syncControls(state);
-  const timing = trackTiming(state.settings, config.audio.sampleRate);
-  byId('active-preset').textContent = activePreset().name + (modified ? ' · Edited' : '');
+  const timing = trackTiming(state.settings, config.audio.sampleRate, state.phraseCycles);
+  byId('active-preset').textContent = (savedTitle ?? activePreset().name) + (modified ? ' · Edited' : '');
   byId('mix-length').textContent = secs(timing.seconds);
   byId('cycle-info').textContent = secs(timing.cycleFrames / config.audio.sampleRate) + ' per cycle';
   const hits = config.layers.filter(layer => layer.kind === 'hits');
@@ -196,11 +210,13 @@ function playRecord(key: SignalSource, position = 0, selectView = true) {
   const record = records[key];
   if (!record) return;
   const duration = record.samples.length / record.sampleRate;
+  const crossfade = key === 'mix' && playing === 'mix';
   playing = key;
   if (selectView) view = key;
   transport.play(record, {
     loop: key === 'mix' && input('loop').checked,
     offset: position % duration,
+    fadeSeconds: crossfade ? state.settings.transitionMs / 1000 : undefined,
     onEnd: () => {
       offsets[key] = 0;
       playing = null;
@@ -236,29 +252,47 @@ async function togglePlay(key: SignalSource) {
   }
 }
 
-function queueRender(immediate = false) {
+function queueRender(immediate = false, playWhenReady = false) {
   const revision = ++renderVersion;
+  const requestedPlay = playWhenReady ? playRequest : null;
   clearTimeout(renderTimer);
   button('download').disabled = true;
-  renderTimer = setTimeout(async () => {
-    status('studio-status', 'Rendering mix…');
-    try {
-      const result = await analyze('render', { config, state });
-      if (revision !== renderVersion) return;
-      const position = playing === 'mix' ? transport.position() : null;
-      records.mix = addOverview(result);
-      if (position !== null) playRecord('mix', position, false);
-      showSignal();
-      status('studio-status', '');
-      button('download').disabled = false;
-    } catch (error) {
-      if (revision === renderVersion) status('studio-status', errorMessage(error), true);
-    }
+  renderTimer = setTimeout(() => {
+    renderNext = { revision, requestedPlay };
+    void renderLatest();
   }, immediate ? 0 : 110);
 }
 
+async function renderLatest() {
+  if (rendering || !renderNext) return;
+  const { revision, requestedPlay } = renderNext;
+  renderNext = null;
+  if (revision !== renderVersion) return;
+  rendering = true;
+  status('studio-status', 'Rendering mix…');
+  try {
+    const result = await analyze('render', { config, state });
+    if (revision !== renderVersion) return;
+    const position = playing === 'mix' ? transport.position() : null;
+    records.mix = addOverview(result);
+    if (requestedPlay === playRequest) playRecord('mix');
+    else if (position !== null) playRecord('mix', position, false);
+    showSignal();
+    status('studio-status', '');
+    button('download').disabled = false;
+  } catch (error) {
+    if (revision === renderVersion) status('studio-status', errorMessage(error), true);
+  } finally {
+    rendering = false;
+    if (renderNext) void renderLatest();
+  }
+}
 function updateMixer() {
   modified = true;
+  if (view !== 'mix') {
+    view = 'mix';
+    showSignal();
+  }
   showMixer();
   queueRender();
 }
@@ -267,7 +301,9 @@ function selectPreset(id: string) {
   const preset = config.presets.find(item => item.id === id);
   if (!preset) return;
   state = presetState(config, preset);
+  savedTitle = null;
   modified = false;
+  view = 'mix';
   showMixer();
   queueRender(true);
 }
@@ -313,11 +349,132 @@ async function inspectAt(seconds: number) {
     });
     if (records[view] !== record || revision !== windowRequest) return;
     record.window = { ...window, startSeconds };
-    showMeasurements(record);
+    showWindow(record);
     redraw();
   } catch (error) {
-    status('clip-status', errorMessage(error), true);
+    status(view === 'mix' ? 'studio-status' : 'clip-status', errorMessage(error), true);
   }
+}
+
+function downloadFile(file: Blob, name: string) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+function exportSettings(mix: SavedMix) {
+  downloadFile(new Blob([JSON.stringify(mix, null, 2)], { type: 'application/json' }), settingsFilename(mix));
+}
+
+async function loadMix(mix: SavedMix, play: boolean) {
+  try {
+    if (play && captureKind === 'mic') throw new Error('Stop recording before playing a saved mix.');
+    if (play) {
+      await transport.unlock();
+      stopAudio(false);
+    }
+    state = restoreSavedMix(mix, config);
+    view = 'mix';
+    savedTitle = mix.name;
+    modified = false;
+    offsets.mix = 0;
+    input('loop').checked = mix.loop;
+    showMixer();
+    showSignal();
+    queueRender(true, play);
+  } catch (error) {
+    status('studio-status', errorMessage(error), true);
+  }
+}
+
+function showSavedMixes() {
+  const list = byId<HTMLUListElement>('saved-list');
+  list.replaceChildren();
+  byId('saved-summary').textContent = 'Saved mixes' + (savedMixes.length ? ' · ' + savedMixes.length : '');
+  byId('saved-empty').hidden = savedMixes.length > 0;
+  const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  for (const mix of savedMixes) {
+    const item = document.createElement('li');
+    const meta = document.createElement('div');
+    meta.className = 'saved-meta';
+    const title = document.createElement('strong');
+    title.textContent = mix.name;
+    const time = document.createElement('time');
+    time.className = 'subtle';
+    time.dateTime = mix.createdAt;
+    time.textContent = dateFormat.format(new Date(mix.createdAt));
+    meta.append(title, time);
+    const actions = document.createElement('div');
+    actions.className = 'source-row';
+    for (const [label, run] of [
+      ['Load', () => loadMix(mix, false)], ['Play', () => loadMix(mix, true)], ['Export JSON', () => exportSettings(mix)]
+    ] as const) {
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.className = 'button small';
+      control.textContent = label;
+      control.setAttribute('aria-label', label + ' ' + mix.name);
+      control.addEventListener('click', run);
+      actions.append(control);
+    }
+    item.append(meta, actions);
+    list.append(item);
+  }
+}
+
+function rememberMix(mix: SavedMix) {
+  const entries = new Map([...readSavedMixes(config), ...savedMixes].map(entry => [entry.id, entry]));
+  entries.delete(mix.id);
+  savedMixes = [mix, ...entries.values()];
+  const persisted = writeSavedMixes(savedMixes);
+  byId<HTMLDetailsElement>('saved-panel').open = true;
+  showSavedMixes();
+  status('studio-status', persisted ? 'Saved in this browser.' : 'Saved for this session. Export JSON to keep a copy.', !persisted);
+}
+
+function bindSavedMixes() {
+  const dialog = byId<HTMLDialogElement>('save-dialog');
+  const name = input('mix-name');
+  const filename = byId('settings-filename');
+  name.addEventListener('input', () => {
+    if (saveDraft) filename.textContent = settingsFilename({ ...saveDraft, name: name.value.trim() });
+  });
+  button('save-mix').addEventListener('click', () => {
+    saveDraft = makeSavedMix(savedTitle ?? activePreset().name, state, input('loop').checked);
+    name.value = saveDraft.name;
+    filename.textContent = settingsFilename(saveDraft);
+    dialog.showModal();
+    name.select();
+  });
+  button('cancel-save').addEventListener('click', () => dialog.close());
+  byId<HTMLFormElement>('save-form').addEventListener('submit', (event: SubmitEvent) => {
+    event.preventDefault();
+    const label = name.value.trim();
+    if (!saveDraft || !label) return;
+    const saved = { ...saveDraft, name: label };
+    rememberMix(saved);
+    if ((event.submitter as HTMLButtonElement | null)?.value === 'export') exportSettings(saved);
+    dialog.close();
+  });
+  button('settings-import').addEventListener('click', () => input('settings-input').click());
+  input('settings-input').addEventListener('change', async () => {
+    const field = input('settings-input');
+    const file = field.files?.[0];
+    field.value = '';
+    if (!file) return;
+    try {
+      if (file.size > maxSettingsBytes) throw new Error('Choose a Sideband JSON settings file under 128 KB.');
+      rememberMix(parseSettings(await file.text(), config));
+    } catch (error) {
+      status('studio-status', errorMessage(error), true);
+    }
+  });
+  savedMixes = readSavedMixes(config);
+  showSavedMixes();
+  button('save-mix').disabled = false;
 }
 
 function captureState(kind: typeof captureKind) {
@@ -403,13 +560,8 @@ function bindActions() {
   button('download').addEventListener('click', () => {
     const mix = records.mix;
     if (!mix) return;
-    const { samples, sampleRate } = mix;
-    const url = URL.createObjectURL(new Blob([encodeWav(samples, sampleRate)], { type: 'audio/wav' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'sideband-' + state.presetId + '.wav';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    const { samples, sampleRate, stereo } = mix;
+    downloadFile(new Blob([encodeWav(samples, sampleRate, stereo)], { type: 'audio/wav' }), 'sideband-' + state.presetId + '.wav');
   });
   byId('reset').addEventListener('click', () => selectPreset(state.presetId));
   input('loop').addEventListener('change', () => {
@@ -422,7 +574,8 @@ function bindActions() {
     button.addEventListener('click', () => selectPlot(button.dataset.plot as PlotMode));
   }
   input('show-fit').addEventListener('change', redraw);
-  input('window-start').addEventListener('input', event => {
+  input('window-start').addEventListener('input', () => {
+    input('follow-playback').checked = false;
     const value = input('window-start').valueAsNumber;
     const record = records[view];
     if (record) record.cursor = value;
@@ -433,6 +586,7 @@ function bindActions() {
   plot.addEventListener('pointerup', event => {
     const record = records[view];
     if (plotMode !== 'wave' || !record) return;
+    input('follow-playback').checked = false;
     const proportion = (event.offsetX - 42) / (plot.clientWidth - 56);
     inspectAt(proportion * record.samples.length / record.sampleRate);
   });
@@ -476,12 +630,20 @@ async function main() {
   status('clip-status', 'Audio or video · Up to ' + config.capture.maxSeconds + ' s analyzed locally');
   selectPlot('wave');
   selectPreset(config.presets[0].id);
+  bindSavedMixes();
   new ResizeObserver(redraw).observe(plot);
   let lastDraw = 0;
+  let lastMeasure = 0;
+  let measuring = false;
   const animate = (time: number) => {
     if (playing === view && time - lastDraw >= 32) {
       redraw();
       lastDraw = time;
+      if (input('follow-playback').checked && time - lastMeasure >= 220 && !measuring) {
+        lastMeasure = time;
+        measuring = true;
+        void inspectAt(transport.position()).finally(() => { measuring = false; });
+      }
     }
     requestAnimationFrame(animate);
   };

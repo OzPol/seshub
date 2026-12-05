@@ -10,7 +10,36 @@
     {"id":"beats","label":"Quarter notes per cycle","min":2,"max":8,"step":0.5,"value":3},
     {"id":"bassHz","label":"Bass resonance","min":55,"max":175,"step":1,"value":129,"unit":"Hz"},
     {"id":"flutterHz","label":"Shimmer flutter","min":0,"max":24,"step":0.5,"value":8,"unit":"Hz"},
-    {"id":"level","label":"Mix level","min":0,"max":100,"step":1,"value":100,"unit":"%"}
+    {"id":"level","label":"Mix level","min":0,"max":100,"step":1,"value":100,"unit":"%"},
+    {"id":"swing","label":"Beat swing","min":0,"max":40,"step":1,"value":0,"unit":"%"},
+    {"id":"transpose","label":"Note transpose","min":-12,"max":12,"step":1,"value":0,"unit":"st"},
+    {"id":"cutoffHz","label":"Low-pass cutoff","min":400,"max":16000,"step":100,"value":16000,"unit":"Hz"},
+    {"id":"echo","label":"Rhythmic echo","min":0,"max":65,"step":1,"value":0,"unit":"%"},
+    {"id":"room","label":"Mix","min":0,"max":75,"step":1,"value":0,"unit":"%"},
+    {"id":"transitionMs","label":"Live mix crossfade","min":25,"max":900,"step":25,"value":25,"unit":"ms"},
+    {"id":"reverbOn","label":"Reverb","min":0,"max":1,"step":1,"value":0},
+    {"id":"reverbProfile","label":"Space profile","min":0,"max":2,"step":1,"value":1,"choices":[[0,"Studio"],[1,"Chamber"],[2,"Hall"]]},
+    {"id":"reverbSize","label":"Room size","min":0,"max":100,"step":1,"value":49,"unit":"%"},
+    {"id":"reverbWidth","label":"Width","min":0,"max":100,"step":1,"value":56,"unit":"%"},
+    {"id":"reverbDamp","label":"Damping","min":0,"max":100,"step":1,"value":43,"unit":"%"},
+    {"id":"reverbLowCut","label":"Low cut","min":30,"max":1000,"step":10,"value":90,"unit":"Hz"},
+    {"id":"reverbHighCut","label":"High cut","min":800,"max":14000,"step":100,"value":6800,"unit":"Hz"},
+    {"id":"clarityOn","label":"Vocal clarity","min":0,"max":1,"step":1,"value":0},
+    {"id":"clarityProfile","label":"Profile","min":0,"max":2,"step":1,"value":0,"choices":[[0,"Low"],[1,"Balanced"],[2,"Forward"]]},
+    {"id":"clarity","label":"Clarity","min":0,"max":100,"step":1,"value":35,"unit":"%"},
+    {"id":"presence","label":"Presence","min":0,"max":100,"step":1,"value":30,"unit":"%"},
+    {"id":"duckOn","label":"Sidechain","min":0,"max":1,"step":1,"value":0},
+    {"id":"duckProfile","label":"Profile","min":0,"max":2,"step":1,"value":1,"choices":[[0,"Soft duck"],[1,"Medium duck"],[2,"Deep duck"]]},
+    {"id":"duckAmount","label":"Amount","min":0,"max":90,"step":1,"value":45,"unit":"%"},
+    {"id":"duckBeats","label":"Recovery time","min":0.25,"max":2,"step":0.25,"value":1,"choices":[[0.25,"1/16"],[0.5,"1/8"],[0.75,"Dotted 1/8"],[1,"1/4"],[2,"1/2"]]},
+    {"id":"rotaryOn","label":"Rotary speaker","min":0,"max":1,"step":1,"value":0},
+    {"id":"rotaryTreble","label":"Treble speed","min":0.2,"max":8,"step":0.1,"value":4.4,"unit":"Hz"},
+    {"id":"rotaryBass","label":"Bass speed","min":0.2,"max":6,"step":0.1,"value":1.6,"unit":"Hz"},
+    {"id":"rotaryBalance","label":"Bass / treble balance","min":0,"max":100,"step":1,"value":50,"unit":"%"},
+    {"id":"rotaryMix","label":"Mix","min":0,"max":100,"step":1,"value":32,"unit":"%"},
+    {"id":"crushOn","label":"Bitcrusher","min":0,"max":1,"step":1,"value":0},
+    {"id":"crushBits","label":"Bit depth","min":3,"max":16,"step":1,"value":8,"unit":"bit"},
+    {"id":"crushRate","label":"Downsampling","min":1,"max":48,"step":1,"value":6,"unit":"×"}
   ],
   "layerLevels": {"max": 150, "enabled": 75},
   "layers": [
@@ -22,7 +51,10 @@
     {"id":"shimmer","label":"Shimmer","detail":"Amplitude modulation","color":"ocean","kind":"tones","rms":0.01,"level":100,
       "partials":[[990.9,1,0],[1324.3,0.85,0.9],[1658.7,0.38,2.6],[1994.2,0.31,1.7],[2336.4,0.22,3.8]],
       "swellSeconds":12,"swellDepth":0.34,"flutterControl":"flutterHz","flutterDepth":0.38},
-    {"id":"noise","label":"Brown noise","detail":"Low-pass noise","color":"teal","kind":"noise","rms":0.085,"level":0,"cutoffHz":85}
+    {"id":"noise","label":"Brown noise","detail":"Low-pass noise","color":"teal","kind":"noise","rms":0.085,"level":0,"cutoffHz":85},
+    {"id":"keys","label":"Keys","detail":"Pitched note patterns","color":"ocean","kind":"score","rms":0.075,"level":0,"score":{"voice":"felt","notes":[[0.0,0.2125,62,0.86],[0.25,0.1825,69,0.68],[0.5,0.18,65,0.79],[0.875,0.125,72,0.58]]}},
+    {"id":"harmony","label":"Harmony","detail":"Layered sustained voices","color":"iris","kind":"score","rms":0.072,"level":0,"score":{"voice":"strings","notes":[[0.0,0.9125,64,0.77],[0.0,0.925,57,0.81],[0.0,0.95,50,1]]}},
+    {"id":"bassline","label":"Pitched bass","detail":"Tuned bass notes","color":"jade","kind":"score","rms":0.068,"level":0,"score":{"voice":"round-bass","notes":[[0.0,0.3625,38,0.99],[0.5,0.3625,45,0.79]]}}
   ],
   "voices": {
     "bass":{"seconds":0.42,"partials":[
@@ -42,14 +74,56 @@
       {"ratio":0.985,"drop":10,"tau":0.009,"gain":0.63,"attack":0.007,"decay":0.034},
       {"ratio":1.97,"drop":20,"tau":0.009,"gain":0.27,"phase":0.4,"attack":0.002,"decay":0.019},
       {"hz":63,"drop":42,"tau":0.018,"gain":0.23,"attack":0.011,"decay":0.069}
-    ]}
+    ]},
+    "rim":{"seconds":0.22,"partials":[{"hz":190,"drop":25,"tau":0.006,"gain":0.55,"attack":0.002,"decay":0.041},{"hz":615,"drop":18,"tau":0.009,"gain":0.16,"attack":0.001,"decay":0.022}],"noise":{"lowHz":1100,"highHz":2770,"gain":0.21,"attack":0.0009,"decay":0.027}},
+    "hat":{"seconds":0.14,"partials":[{"hz":2747,"drop":23,"tau":0.008,"gain":0.042,"attack":0.001,"decay":0.021}],"noise":{"lowHz":3550,"highHz":8500,"gain":0.28,"attack":0.0015,"decay":0.02}}
   },
+  "noteVoices": {
+    "pipe":{"attack":0.49,"decay":1.45,"sustain":0.76,"release":0.82,"partials":[[1,1],[2,0.45],[3,0.27],[4,0.12],[5,0.055],[6,0.039]],"vibrato":{"hz":2.2,"depth":0.024}},
+    "felt":{"attack":0.011,"decay":0.57,"sustain":0.14,"release":0.29,"partials":[[1,1,0.15],[2.003,0.57,0.72],[3.012,0.26,1.47],[4.027,0.13,3.4],[5.052,0.048,6.5],[6.09,0.023,9]]},
+    "choir":{"attack":0.58,"decay":1.12,"sustain":0.81,"release":0.71,"partials":[[1,1],[2,0.62],[3,0.42],[4,0.32],[5,0.23],[6,0.14],[7,0.065],[8,0.054]],"vibrato":{"hz":4.8,"depth":0.16},"formants":[[450,145,1],[920,215,0.57],[1510,270,0.23]]},
+    "glass":{"attack":0.011,"decay":0.72,"sustain":0.075,"release":0.48,"partials":[[1,1,0.08],[2.006,0.59,0.46],[2.74,0.16,1.75],[3.999,0.18,2.5],[5.373,0.048,5.1]]},
+    "strings":{"attack":0.26,"decay":0.95,"sustain":0.71,"release":0.55,"partials":[[1,1],[1.0017,0.42],[1.998,0.34],[3.0004,0.17],[4,0.09]],"vibrato":{"hz":4.23,"depth":0.12}},
+    "round-bass":{"attack":0.034,"decay":0.6,"sustain":0.48,"release":0.18,"partials":[[1,1],[2,0.24],[3,0.084],[4,0.027]]},
+    "muted-keys":{"attack":0.023,"decay":0.66,"sustain":0.18,"release":0.52,"partials":[[1,1,0.03],[2,0.37,0.45],[3.002,0.19,1.27],[4,0.064,2.7],[6,0.025,5.1]],"vibrato":{"hz":0.62,"depth":0.12}}
+  },
+  "effects": {"echoBeats":0.75,"echoWeights":[0.79,0.39,0.19],"roomTaps":[[0.031,0.48],[0.058,0.29],[0.093,-0.23],[0.146,0.18],[0.216,-0.11],[0.317,0.09],[0.412,-0.075],[0.52,0.058],[0.651,-0.049],[0.788,0.046],[0.905,-0.031],[1.065,0.022]],"rack":[
+    {"id":"reverb","label":"Reverb","toggle":"reverbOn","controls":["reverbProfile","reverbSize","reverbWidth","reverbDamp","reverbLowCut","reverbHighCut","room"]},
+    {"id":"clarity","label":"Vocal clarity","toggle":"clarityOn","controls":["clarityProfile","clarity","presence"]},
+    {"id":"sidechain","label":"Sidechain ducking","toggle":"duckOn","controls":["duckProfile","duckAmount","duckBeats"]},
+    {"id":"rotary","label":"Rotary speaker","toggle":"rotaryOn","controls":["rotaryTreble","rotaryBass","rotaryBalance","rotaryMix"]},
+    {"id":"bitcrusher","label":"Bitcrusher","toggle":"crushOn","controls":["crushBits","crushRate"]}
+  ]},
   "presets": [
     {"id":"four-three","name":"Four against three","tag":"4:3","color":"jade","detail":"Deep pulse, held chords and flutter.","settings":{"bpm":120,"beats":3,"bassHits":4,"accentHits":3},"patterns":{"bass":[[0,0.56],[0.25,1],[0.5,0.98],[0.75,1]],"accent":[[0,1],[0.3333333333333333,0.94],[0.6666666666666666,0.98]]},"match":{"toneHz":129,"periodic":true}},
     {"id":"five-four","name":"Five against four","tag":"5:4","color":"iris","detail":"Interlocking hits with a slower shimmer.","settings":{"bpm":104,"beats":4,"bassHits":5,"accentHits":4,"bassHz":108,"flutterHz":6},"mix":{"accent":65,"pad":90,"shimmer":80},"match":{"toneHz":108,"periodic":true}},
     {"id":"seven-eight","name":"Seven eighths","tag":"7/8","color":"ochre","detail":"An uneven 2 + 2 + 3 grouping.","settings":{"bpm":112,"beats":3.5,"bassHits":3,"accentHits":4,"bassHz":115,"flutterHz":5},"mix":{"accent":54,"pad":72,"shimmer":48},"patterns":{"bass":[[0,1],[0.2857142857142857,0.92],[0.5714285714285714,0.88]],"accent":[[0.14285714285714285,0.68],[0.42857142857142855,0.76],[0.7142857142857143,0.62],[0.8571428571428571,0.48]]},"match":{"toneHz":115,"periodic":true}},
     {"id":"steady-focus","name":"Steady focus","tag":"4/4","color":"ocean","detail":"A straight pulse with a soft pad.","settings":{"bpm":90,"beats":4,"bassHits":4,"accentHits":2,"bassHz":98,"flutterHz":4},"mix":{"bass":66,"accent":38,"pad":105,"shimmer":22,"noise":14},"match":{"toneHz":98,"periodic":true}},
     {"id":"slow-drift","name":"Slow drift","tag":"3/4","color":"teal","detail":"A slow pulse and a wider chord bed.","settings":{"bpm":72,"beats":3,"bassHits":3,"accentHits":1,"bassHz":89,"flutterHz":2},"mix":{"bass":42,"accent":20,"pad":130,"shimmer":36,"noise":14},"match":{"toneHz":89,"periodic":true}},
-    {"id":"brown-bed","name":"Brown noise bed","tag":"Noise","color":"teal","detail":"Low-frequency texture with a faint chord.","settings":{"bpm":80,"beats":4},"mix":{"bass":0,"accent":0,"pad":36,"shimmer":0,"noise":78},"match":{"toneHz":85,"periodic":false}}
+    {"id":"brown-bed","name":"Brown noise bed","tag":"Noise","color":"teal","detail":"Low-frequency texture with a faint chord.","settings":{"bpm":80,"beats":4},"mix":{"bass":0,"accent":0,"pad":36,"shimmer":0,"noise":78},"match":{"toneHz":85,"periodic":false}},
+    {"id":"orbital-swell","name":"Orbital Swell","tag":"Organ","color":"ocean","detail":"Slow organ chords, glass notes and bass pedals.","phraseCycles":4,"settings":{"bpm":68,"beats":4,"seconds":27,"cutoffHz":4400,"room":58,"echo":19,"transitionMs":575,"reverbOn":1,"reverbProfile":2,"reverbSize":66,"reverbWidth":74,"reverbDamp":31},"mix":{"bass":0,"accent":0,"pad":0,"shimmer":0,"harmony":124,"keys":37,"bassline":55},"match":{"toneHz":73.4,"periodic":false},"scores":{
+      "harmony":{"voice":"pipe","notes":[[0.0,0.246875,50,0.8],[0.003125,0.245,57,0.7632],[0.00625,0.243125,60,0.7264],[0.009375,0.24125,64,0.6896],[0.25,0.246875,46,0.87],[0.253125,0.245,53,0.8299799999999999],[0.25625,0.243125,57,0.78996],[0.259375,0.24125,62,0.7499399999999999],[0.5,0.246875,48,0.94],[0.503125,0.245,55,0.8967599999999999],[0.50625,0.243125,62,0.85352],[0.509375,0.24125,65,0.8102799999999999],[0.75,0.246875,45,0.85],[0.753125,0.245,52,0.8109],[0.75625,0.243125,55,0.7718],[0.759375,0.24125,60,0.7327]]},
+      "keys":{"voice":"glass","notes":[[0.078125,0.065625,69,0.55],[0.171875,0.053125,76,0.76],[0.21875,0.0475,74,0.53],[0.3125,0.0625,69,0.57],[0.421875,0.05375,77,0.67],[0.46125,0.055,74,0.5],[0.590625,0.05625,71,0.51],[0.659375,0.065625,74,0.71],[0.71875,0.04375,67,0.47],[0.803125,0.056875,69,0.62],[0.88125,0.0625,72,0.67],[0.95625,0.0375,64,0.52]]},
+      "bassline":{"voice":"round-bass","notes":[[0.0,0.23125,38,1],[0.25,0.23125,34,1],[0.5,0.23125,36,1],[0.75,0.23125,33,1]]}
+    }},
+    {"id":"autumn-keys","name":"Autumn Keys","tag":"Piano","color":"ochre","detail":"Felt piano in three with light room reflections.","phraseCycles":4,"settings":{"bpm":76,"beats":3,"seconds":27,"cutoffHz":7200,"room":51,"echo":10,"transitionMs":375,"reverbOn":1,"reverbProfile":1,"reverbSize":44,"reverbWidth":47,"reverbDamp":56},"mix":{"bass":0,"accent":0,"pad":0,"shimmer":0,"keys":112},"match":{"toneHz":116.5,"periodic":false},"scores":{
+      "keys":{"voice":"felt","notes":[[0.0,0.18166667,46,0.83],[0.03166667,0.14,58,0.57],[0.06333333,0.12333333,61,0.73],[0.10666667,0.1075,65,0.77],[0.14583333,0.0725,68,0.78],[0.20166667,0.07083333,65,0.56],[0.25,0.18166667,42,0.83],[0.28166667,0.14,54,0.57],[0.31333333,0.12333333,56,0.73],[0.35666667,0.1075,61,0.77],[0.39583333,0.0725,63,0.78],[0.45166667,0.07083333,56,0.56],[0.5,0.18166667,49,0.83],[0.53166667,0.14,61,0.57],[0.56333333,0.12333333,65,0.73],[0.60666667,0.1075,68,0.77],[0.64583333,0.0725,72,0.78],[0.70166667,0.07083333,68,0.56],[0.75,0.18166667,44,0.83],[0.78166667,0.14,56,0.57],[0.81333333,0.12333333,60,0.73],[0.85666667,0.1075,63,0.77],[0.89583333,0.0725,65,0.78],[0.95166667,0.07083333,60,0.56]]}
+    }},
+    {"id":"chapel-air","name":"Chapel Air","tag":"Choir","color":"iris","detail":"Vowel tones and overlapping four-part harmonies.","phraseCycles":4,"settings":{"bpm":63,"beats":4,"seconds":27,"cutoffHz":4700,"room":66,"transitionMs":725,"reverbOn":1,"reverbProfile":2,"reverbSize":63,"reverbWidth":58,"reverbDamp":38,"clarityOn":1,"clarity":24,"presence":27},"mix":{"bass":0,"accent":0,"pad":0,"shimmer":0,"harmony":130},"match":{"toneHz":146.8,"periodic":false},"scores":{
+      "harmony":{"voice":"choir","notes":[[0.0,0.248125,50,0.8],[0.003125,0.24625,57,0.7632],[0.00625,0.244375,62,0.7264],[0.009375,0.2425,66,0.6896],[0.134375,0.068125,69,0.48],[0.25,0.248125,47,0.87],[0.253125,0.24625,54,0.8299799999999999],[0.25625,0.244375,62,0.78996],[0.259375,0.2425,64,0.7499399999999999],[0.38125,0.059375,66,0.47],[0.5,0.248125,43,0.94],[0.503125,0.24625,55,0.8967599999999999],[0.50625,0.244375,59,0.85352],[0.509375,0.2425,62,0.8102799999999999],[0.628125,0.07,67,0.5],[0.75,0.248125,45,0.85],[0.753125,0.24625,52,0.8109],[0.75625,0.244375,57,0.7718],[0.759375,0.2425,61,0.7327],[0.8725,0.08625,64,0.43]]}
+    }},
+    {"id":"circular-glass","name":"Circular Glass","tag":"5:4","color":"teal","detail":"A repeating glass arpeggio over a gently moving bass.","phraseCycles":4,"settings":{"bpm":96,"beats":4,"seconds":27,"cutoffHz":5800,"echo":24,"room":41,"transitionMs":400,"reverbOn":1,"reverbWidth":61,"rotaryOn":1,"rotaryTreble":2.3,"rotaryBass":0.6,"rotaryMix":19},"mix":{"bass":0,"accent":0,"pad":0,"shimmer":0,"keys":86,"harmony":37,"bassline":47},"match":{"toneHz":77.8,"periodic":true},"scores":{
+      "keys":{"voice":"glass","notes":[[0.0,0.031875,58,0.94],[0.025,0.031875,63,0.59],[0.05,0.031875,65,0.73],[0.075,0.031875,70,0.68],[0.1,0.031875,63,0.55],[0.125,0.031875,65,0.94],[0.15,0.031875,51,0.59],[0.175,0.031875,65,0.73],[0.2,0.031875,58,0.68],[0.225,0.031875,63,0.55],[0.25,0.031875,53,0.94],[0.275,0.031875,58,0.59],[0.3,0.031875,62,0.73],[0.325,0.031875,65,0.68],[0.35,0.031875,58,0.55],[0.375,0.031875,62,0.94],[0.4,0.031875,46,0.59],[0.425,0.031875,62,0.73],[0.45,0.031875,53,0.68],[0.475,0.031875,58,0.55],[0.5,0.031875,55,0.94],[0.525,0.031875,60,0.59],[0.55,0.031875,63,0.73],[0.575,0.031875,67,0.68],[0.6,0.031875,60,0.55],[0.625,0.031875,63,0.94],[0.65,0.031875,48,0.59],[0.675,0.031875,63,0.73],[0.7,0.031875,55,0.68],[0.725,0.031875,60,0.55],[0.75,0.031875,56,0.94],[0.775,0.031875,60,0.59],[0.8,0.031875,65,0.73],[0.825,0.031875,68,0.68],[0.85,0.031875,60,0.55],[0.875,0.031875,65,0.94],[0.9,0.031875,48,0.59],[0.925,0.031875,65,0.73],[0.95,0.031875,56,0.68],[0.975,0.031875,60,0.55]]},
+      "harmony":{"voice":"strings","notes":[[0.0,0.221875,51,0.8],[0.003125,0.22,58,0.7632],[0.00625,0.218125,63,0.7264],[0.009375,0.21625,65,0.6896],[0.25,0.221875,46,0.87],[0.253125,0.22,53,0.8299799999999999],[0.25625,0.218125,58,0.78996],[0.259375,0.21625,62,0.7499399999999999],[0.5,0.221875,48,0.94],[0.503125,0.22,55,0.8967599999999999],[0.50625,0.218125,60,0.85352],[0.509375,0.21625,63,0.8102799999999999],[0.75,0.221875,49,0.85],[0.753125,0.22,56,0.8109],[0.75625,0.218125,60,0.7718],[0.759375,0.21625,65,0.7327]]},
+      "bassline":{"voice":"round-bass","notes":[[0.0,0.075,39,0.95],[0.15,0.06,46,0.66],[0.25,0.075,34,0.95],[0.4,0.06,41,0.66],[0.5,0.075,36,0.95],[0.65,0.06,43,0.66],[0.75,0.075,37,0.95],[0.9,0.06,44,0.66]]}
+    }},
+    {"id":"still-room","name":"Still Room","tag":"Chamber","color":"jade","detail":"Sparse low piano and soft sustained strings.","phraseCycles":4,"settings":{"bpm":65,"beats":4,"seconds":27,"cutoffHz":5400,"room":59,"echo":13,"transitionMs":650,"reverbOn":1,"reverbProfile":1,"reverbSize":57,"reverbWidth":46,"reverbDamp":63},"mix":{"bass":0,"accent":0,"pad":0,"shimmer":0,"keys":71,"harmony":93},"match":{"toneHz":87.3,"periodic":false},"scores":{
+      "keys":{"voice":"felt","notes":[[0.0,0.16875,41,0.74],[0.084375,0.103125,69,0.58],[0.159375,0.0875,72,0.69],[0.260625,0.159375,48,0.69],[0.36,0.09125,67,0.57],[0.4425,0.0525,64,0.43],[0.5,0.171875,50,0.68],[0.571875,0.08875,69,0.6],[0.644375,0.104375,77,0.54],[0.765,0.15125,46,0.72],[0.87,0.096875,72,0.62],[0.945,0.06375,64,0.46]]},
+      "harmony":{"voice":"strings","notes":[[0.0,0.244375,53,0.8],[0.003125,0.2425,60,0.7632],[0.00625,0.240625,64,0.7264],[0.009375,0.23875,67,0.6896],[0.25,0.244375,48,0.87],[0.253125,0.2425,55,0.8299799999999999],[0.25625,0.240625,62,0.78996],[0.259375,0.23875,64,0.7499399999999999],[0.5,0.244375,50,0.94],[0.503125,0.2425,57,0.8967599999999999],[0.50625,0.240625,60,0.85352],[0.509375,0.23875,65,0.8102799999999999],[0.75,0.244375,46,0.85],[0.753125,0.2425,53,0.8109],[0.75625,0.240625,60,0.7718],[0.759375,0.23875,64,0.7327]]}
+    }},
+    {"id":"midnight-study","name":"Midnight Study","tag":"Lo-fi","color":"ocean","detail":"A laid-back kick, soft rim backbeat and rounded bassline.","phraseCycles":4,"settings":{"bpm":82,"beats":4,"seconds":27,"bassHits":3,"accentHits":8,"bassHz":89,"swing":13,"cutoffHz":5050,"echo":14,"room":26,"transitionMs":275,"reverbOn":1,"reverbProfile":0,"reverbSize":28,"reverbWidth":36,"duckOn":1,"duckAmount":28,"duckBeats":0.5,"crushOn":1,"crushBits":10,"crushRate":3},"mix":{"bass":59,"accent":53,"pad":0,"shimmer":0,"keys":71,"bassline":88},"match":{"toneHz":92.5,"periodic":true},"patterns":{"bass":[[0,0.94],[0.365,0.59],[0.695,0.74]],"accent":[[0.125,0.35,"hat"],[0.25,0.95,"rim"],[0.375,0.32,"hat"],[0.49,0.22,"hat"],[0.625,0.44,"hat"],[0.75,0.88,"rim"],[0.845,0.28,"hat"],[0.918,0.18,"hat"]]},"scores":{
+      "keys":{"voice":"muted-keys","notes":[[0.01125,0.095,54,0.85],[0.01375,0.086875,57,0.75],[0.016875,0.080625,61,0.7],[0.08875,0.069375,64,0.63],[0.168125,0.0425,73,0.47],[0.2075,0.050625,57,0.62],[0.26125,0.095,50,0.85],[0.26375,0.086875,54,0.75],[0.266875,0.080625,57,0.7],[0.33875,0.069375,64,0.63],[0.418125,0.0425,69,0.47],[0.4575,0.050625,54,0.62],[0.51125,0.095,45,0.85],[0.51375,0.086875,52,0.75],[0.516875,0.080625,57,0.7],[0.58875,0.069375,59,0.63],[0.668125,0.0425,69,0.47],[0.7075,0.050625,52,0.62],[0.76125,0.095,52,0.85],[0.76375,0.086875,56,0.75],[0.766875,0.080625,59,0.7],[0.83875,0.069375,66,0.63],[0.918125,0.0425,71,0.47],[0.9575,0.050625,56,0.62]]},
+      "bassline":{"voice":"round-bass","notes":[[0.0,0.07,42,1],[0.09,0.03,54,0.53],[0.139375,0.065625,49,0.83],[0.223125,0.0225,42,0.64],[0.25,0.07,38,1],[0.34,0.03,50,0.53],[0.389375,0.065625,45,0.83],[0.473125,0.0225,38,0.64],[0.5,0.07,33,1],[0.59,0.03,45,0.53],[0.639375,0.065625,40,0.83],[0.723125,0.0225,33,0.64],[0.75,0.07,40,1],[0.84,0.03,52,0.53],[0.889375,0.065625,47,0.83],[0.973125,0.0225,40,0.64]]}
+    }}
   ]
 }

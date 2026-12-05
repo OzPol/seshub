@@ -14,7 +14,8 @@ scope.onmessage = ({ data }: MessageEvent<DspRequest>) => {
       case 'render': {
         const mix = renderMix(data.config, data.state);
         const window = inspectWindow(mix.samples, mix.sampleRate, 0.02);
-        respond({ id, type, ...mix, window, stats: signalStats(mix.samples) }, [mix.samples.buffer]);
+        const buffers = [mix.samples.buffer, ...(mix.stereo?.map(channel => channel.buffer) ?? [])];
+        respond({ id, type, ...mix, window, stats: signalStats(mix.samples) }, buffers);
         break;
       }
       case 'analyze': {

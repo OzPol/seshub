@@ -53,6 +53,7 @@
           </button>
           <label class="check"><input id="loop" type="checkbox" checked><span>Loop</span></label>
           <button id="download" class="button" type="button" disabled>Save WAV</button>
+          <button id="save-mix" class="button" type="button" disabled>Save mix</button>
         </div>
 
         <div id="quick-controls" class="quick-controls"></div>
@@ -66,6 +67,19 @@
         <details class="advanced">
           <summary>Advanced controls</summary>
           <div id="advanced-controls" class="advanced-controls"></div>
+        </details>
+        <details class="advanced" id="effects-panel">
+          <summary>Effects</summary>
+          <div id="effects-rack" class="effects-rack"></div>
+        </details>
+        <details class="advanced saved-panel" id="saved-panel">
+          <summary id="saved-summary">Saved mixes</summary>
+          <ul id="saved-list" class="saved-list" aria-label="Your saved mixes"></ul>
+          <p id="saved-empty" class="subtle">Save a mix to play it later in this browser.</p>
+          <div class="saved-import">
+            <input id="settings-input" type="file" accept=".json,application/json" hidden>
+            <button id="settings-import" class="button small" type="button">Import JSON</button>
+          </div>
         </details>
         <p id="studio-status" class="status" role="status"></p>
       </section>
@@ -103,11 +117,14 @@
           <canvas id="plot" role="img" aria-label="Amplitude versus time"></canvas>
         </div>
 
-        <label class="scrub" for="window-start">
-          <span>Analysis window</span>
-          <input id="window-start" type="range" min="0" max="0" step="0.01" value="0" disabled>
-          <output id="window-time">0.00 s</output>
-        </label>
+        <div class="window-controls">
+          <label class="scrub" for="window-start">
+            <span>Analysis window</span>
+            <input id="window-start" type="range" min="0" max="0" step="0.01" value="0" disabled>
+            <output id="window-time">0.00 s</output>
+          </label>
+          <label class="check follow"><input id="follow-playback" type="checkbox" checked><span>Follow playback</span></label>
+        </div>
 
         <dl class="measurements">
           <div><dt id="tempo-label">Tempo</dt><dd id="tempo-value">—</dd></div>
@@ -127,6 +144,19 @@
       </section>
     </div>
   </main>
+  <dialog id="save-dialog" aria-labelledby="save-dialog-title">
+    <form id="save-form" class="save-form">
+      <h2 id="save-dialog-title">Save mix</h2>
+      <label for="mix-name">Mix name</label>
+      <input id="mix-name" type="text" maxlength="80" required>
+      <output id="settings-filename" class="subtle"></output>
+      <div class="source-row">
+        <button class="button primary" type="submit" value="save">Save to list</button>
+        <button class="button" type="submit" value="export">Save and export JSON</button>
+        <button id="cancel-save" class="button" type="button">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <noscript><p class="startup-error">Seshub needs JavaScript to synthesize and analyze audio.</p></noscript>
 </body>
 </html>
