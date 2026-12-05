@@ -4,7 +4,7 @@ Sideband is a TypeScript browser sound lab for building layered loops and inspec
 
 ## GitHub Pages
 
-The Sideband Pages workflow type-checks and tests the app, then publishes the production build from `ses-lab` or `main`. A repository admin can select **GitHub Actions** as the source under [Settings → Pages](https://github.com/OzPol/seshub/settings/pages). The deployment job displays the site URL.
+The Sideband Pages workflow type-checks and tests pull requests and pushes to `ses-lab`. A push to `main` also publishes the production build. A repository admin can select **GitHub Actions** as the source under [Settings → Pages](https://github.com/OzPol/seshub/settings/pages). The deployment job displays the site URL.
 
 The Pages artifact contains the studio interface and its synthesis settings. Microphone capture uses browser permission on HTTPS or localhost. Play the mix, adjust its rhythm and layers, or save a 44.1 kHz, 16-bit WAV.
 
