@@ -1,16 +1,23 @@
 # Seshub · Sideband
 
-Sideband is a browser sound lab for building layered loops and inspecting recorded audio. It combines a synthesizer, mixer, waveform, spectrum, and a sinusoidal approximation of a selected audio window.
+Sideband is a TypeScript browser sound lab for building layered loops and inspecting recorded audio. It combines a synthesizer, mixer, waveform, spectrum, and a sinusoidal approximation of a selected audio window.
 
-## Run it
+## GitHub Pages
 
-From the repository root, serve the studio locally.
+The Sideband Pages workflow type-checks and tests the app, then publishes the production build from `ses-lab` or `main`. A repository admin can select **GitHub Actions** as the source under [Settings → Pages](https://github.com/OzPol/seshub/settings/pages). The deployment job displays the site URL.
+
+The Pages artifact contains the studio interface and its synthesis settings. Microphone capture uses browser permission on HTTPS or localhost. Play the mix, adjust its rhythm and layers, or save a 44.1 kHz, 16-bit WAV.
+
+## Development
+
+Install Node.js 24, then build the static site.
 
 ```sh
-python3 -m http.server --bind 127.0.0.1 --directory web 8000
+npm ci
+npm run build
 ```
 
-Open [Sideband](http://127.0.0.1:8000). Microphone capture uses browser permission on localhost or HTTPS. Play the mix, change its rhythm and layers, or export the result as a 44.1 kHz, 16-bit WAV.
+Run `npm run typecheck` and `npm test` for the TypeScript and DSP checks. For local browser testing, run `python3 -m http.server --bind 127.0.0.1 --directory dist 8000` and open [Sideband](http://127.0.0.1:8000).
 
 ## Studio
 
@@ -26,4 +33,3 @@ Edit [studio.json](web/studio.json) to add presets, adjust defaults, or tune voi
 - [Superposition of harmonic waves](docs/superposition-of-harmonic-waves.md)
 - [Neural phase locking](docs/neural-phase-locking.md)
 
-Run the DSP checks with `npm test`.

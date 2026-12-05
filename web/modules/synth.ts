@@ -1,15 +1,20 @@
-const TAU = 2 * Math.PI;
-const wrap = (position, length) => ((position % length) + length) % length;
+import type {
+  Hit, HitLayer, Layer, MixState, NoiseLayer, PercussionVoice,
+  Preset, RenderedAudio, Samples, Settings, StudioConfig, Timing, ToneLayer
+} from './types.ts';
 
-export function presetState(config, preset) {
-  const settings = Object.fromEntries(config.controls.map(({ id, value }) => [id, value]));
+const TAU = 2 * Math.PI;
+const wrap = (position: number, length: number) => ((position % length) + length) % length;
+
+export function presetState(config: StudioConfig, preset: Preset): MixState {
+  const settings = Object.fromEntries(config.controls.map(({ id, value }) => [id, value])) as Settings;
   const levels = Object.fromEntries(config.layers.map(({ id, level }) => [id, level]));
   Object.assign(settings, preset.settings);
   Object.assign(levels, preset.mix);
   return { settings, levels, muted: {}, presetId: preset.id };
 }
 
-export function rhythmPattern(layer, state, config) {
+export function rhythmPattern(layer: HitLayer, state: MixState, config: StudioConfig): readonly Hit[] {
   const preset = config.presets.find(({ id }) => id === state.presetId);
   const count = state.settings[layer.control];
   const assigned = preset?.patterns?.[layer.id];
@@ -17,14 +22,14 @@ export function rhythmPattern(layer, state, config) {
   return Array.from({ length: count }, (_, i) => [i / count, i === 0 ? 1 : 0.85]);
 }
 
-export function trackTiming(settings, sampleRate) {
+export function trackTiming(settings: Settings, sampleRate: number): Timing {
   const cycleFrames = Math.round(sampleRate * settings.beats * 60 / settings.bpm);
   const repeats = Math.max(1, Math.round(settings.seconds * sampleRate / cycleFrames));
   const frames = cycleFrames * repeats;
   return { cycleFrames, repeats, frames, seconds: frames / sampleRate };
 }
 
-function seededNoise(seed) {
+function seededNoise(seed: number) {
   let state = seed >>> 0 || 1;
   return () => {
     state ^= state << 13;
@@ -34,15 +39,15 @@ function seededNoise(seed) {
   };
 }
 
-function damping(t, attack, decay) {
+function damping(t: number, attack: number, decay: number) {
   return -Math.expm1(-t / attack) * Math.exp(-t / decay);
 }
 
-function synthHit(voice, bassHz, rate, seed) {
+function synthHit(voice: PercussionVoice, bassHz: number, rate: number, seed: number): Samples {
   const count = Math.round(rate * voice.seconds);
   const hit = new Float32Array(count);
   for (const part of voice.partials) {
-    const hz = part.hz ?? part.ratio * bassHz;
+    const hz = part.hz ?? (part.ratio ?? 1) * bassHz;
     for (let i = 0; i < count; i++) {
       const t = i / rate;
       const phase = TAU * (hz * t - part.drop * part.tau * Math.expm1(-t / part.tau));
@@ -70,7 +75,7 @@ function synthHit(voice, bassHz, rate, seed) {
   return hit;
 }
 
-function addHit(cycle, hit, start, strength) {
+function addHit(cycle: Samples, hit: Samples, start: number, strength: number) {
   let index = wrap(start, cycle.length);
   for (const sample of hit) {
     cycle[index] += strength * sample;
@@ -79,7 +84,7 @@ function addHit(cycle, hit, start, strength) {
   }
 }
 
-function renderHits(layer, state, config, timing, seed) {
+function renderHits(layer: HitLayer, state: MixState, config: StudioConfig, timing: Timing, seed: number): Samples {
   const { cycleFrames, frames } = timing;
   const { sampleRate } = config.audio;
   const { bassHz } = state.settings;
@@ -90,7 +95,7 @@ function renderHits(layer, state, config, timing, seed) {
 
   for (const [position, strength] of rhythmPattern(layer, state, config)) {
     addHit(cycle, hit, Math.round(position * cycleFrames), strength);
-    if (pickup) {
+    if (pickup && ghost) {
       addHit(cycle, ghost, Math.round((position + pickup.offset) * cycleFrames), pickup.gain * strength);
     }
   }
@@ -100,7 +105,7 @@ function renderHits(layer, state, config, timing, seed) {
   return result;
 }
 
-function renderTones(layer, state, config, timing) {
+function renderTones(layer: ToneLayer, state: MixState, config: StudioConfig, timing: Timing): Samples {
   const result = new Float32Array(timing.frames);
   const phaseStep = TAU / result.length;
   const key = layer.transpose ? state.settings.bassHz / config.audio.rootHz : 1;
@@ -111,18 +116,19 @@ function renderTones(layer, state, config, timing) {
 
   const swellStep = phaseStep * Math.max(1, Math.round(timing.seconds / layer.swellSeconds));
   const beatStep = phaseStep * Math.round(timing.repeats * state.settings.beats);
-  const flutter = state.settings[layer.flutterControl] ?? 0;
+  const flutter = layer.flutterControl ? state.settings[layer.flutterControl] : 0;
+  const flutterDepth = layer.flutterDepth ?? 0;
   const flutterStep = phaseStep * Math.round(timing.seconds * flutter);
   for (let i = 0; i < result.length; i++) {
     const swell = 1 - layer.swellDepth * (1 - Math.sin(i * swellStep));
     const beat = 1 - (layer.beatDepth ?? 0) * (1 + Math.cos(i * beatStep));
-    const tremolo = flutter > 0 ? 1 - layer.flutterDepth * (1 - Math.cos(i * flutterStep + 0.8)) : 1;
+    const tremolo = flutter > 0 ? 1 - flutterDepth * (1 - Math.cos(i * flutterStep + 0.8)) : 1;
     result[i] *= swell * beat * tremolo;
   }
   return result;
 }
 
-function renderNoise(layer, _state, config, timing, seed) {
+function renderNoise(layer: NoiseLayer, config: StudioConfig, timing: Timing, seed: number): Samples {
   const random = seededNoise(seed);
   const result = new Float32Array(timing.frames);
   const pole = Math.exp(-TAU * layer.cutoffHz / config.audio.sampleRate);
@@ -141,9 +147,15 @@ function renderNoise(layer, _state, config, timing, seed) {
   return result;
 }
 
-const renderLayer = { hits: renderHits, tones: renderTones, noise: renderNoise };
+function renderLayer(layer: Layer, state: MixState, config: StudioConfig, timing: Timing, seed: number): Samples {
+  switch (layer.kind) {
+    case 'hits': return renderHits(layer, state, config, timing, seed);
+    case 'tones': return renderTones(layer, state, config, timing);
+    case 'noise': return renderNoise(layer, config, timing, seed);
+  }
+}
 
-function addAtRms(output, input, level) {
+function addAtRms(output: Samples, input: Samples, level: number) {
   let sum = 0;
   for (const sample of input) sum += sample;
   const average = sum / input.length;
@@ -155,13 +167,13 @@ function addAtRms(output, input, level) {
   for (let i = 0; i < input.length; i++) output[i] += gain * (input[i] - average);
 }
 
-export function renderMix(config, state) {
+export function renderMix(config: StudioConfig, state: MixState): RenderedAudio {
   const timing = trackTiming(state.settings, config.audio.sampleRate);
   const samples = new Float32Array(timing.frames);
   for (const [index, layer] of config.layers.entries()) {
     const level = state.muted[layer.id] ? 0 : state.levels[layer.id] / 100;
     if (level === 0) continue;
-    const voice = renderLayer[layer.kind](layer, state, config, timing, config.audio.seed + index * 61);
+    const voice = renderLayer(layer, state, config, timing, config.audio.seed + index * 61);
     addAtRms(samples, voice, level * layer.rms);
   }
 
@@ -172,10 +184,10 @@ export function renderMix(config, state) {
   return { samples, sampleRate: config.audio.sampleRate, timing };
 }
 
-export function encodeWav(samples, sampleRate) {
+export function encodeWav(samples: Samples, sampleRate: number): ArrayBuffer {
   const bytes = new ArrayBuffer(44 + 2 * samples.length);
   const view = new DataView(bytes);
-  const writeText = (offset, text) => {
+  const writeText = (offset: number, text: string) => {
     for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
   };
   writeText(0, 'RIFF');

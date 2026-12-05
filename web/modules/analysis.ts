@@ -1,6 +1,9 @@
+import { presetState } from './synth.ts';
+import type { Preset, Samples, SignalStats, SpectrumWindow, StudioConfig, TempoCandidate } from './types.ts';
+
 const TAU = 2 * Math.PI;
 
-function fft(real, imag) {
+function fft(real: Float64Array, imag: Float64Array) {
   const n = real.length;
   for (let i = 1, j = 0; i < n; i++) {
     let bit = n >> 1;
@@ -35,9 +38,9 @@ function fft(real, imag) {
   }
 }
 
-const hann = (i, count) => 0.5 - 0.5 * Math.cos(TAU * i / Math.max(1, count - 1));
+const hann = (i: number, count: number) => 0.5 - 0.5 * Math.cos(TAU * i / Math.max(1, count - 1));
 
-export function signalStats(samples) {
+export function signalStats(samples: Samples): SignalStats {
   let peak = 0;
   let power = 0;
   for (const sample of samples) {
@@ -47,7 +50,7 @@ export function signalStats(samples) {
   return { peak, rms: Math.sqrt(power / Math.max(1, samples.length)) };
 }
 
-export function inspectWindow(samples, sampleRate, fromSeconds, seconds = 0.32) {
+export function inspectWindow(samples: Samples, sampleRate: number, fromSeconds: number, seconds = 0.32): SpectrumWindow {
   const size = Math.min(samples.length, Math.max(32, Math.round(seconds * sampleRate)));
   const start = Math.max(0, Math.min(samples.length - size, Math.round(fromSeconds * sampleRate)));
   const nfft = 2 ** Math.ceil(Math.log2(Math.max(128, 2 * size)));
@@ -67,7 +70,7 @@ export function inspectWindow(samples, sampleRate, fromSeconds, seconds = 0.32) 
 
   const hzPerBin = sampleRate / nfft;
   const magnitude = new Float32Array(nfft / 2);
-  const peaks = [];
+  const peaks: number[] = [];
   let power = 0;
   let weighted = 0;
   for (let i = 0; i < magnitude.length; i++) {
@@ -113,7 +116,7 @@ export function inspectWindow(samples, sampleRate, fromSeconds, seconds = 0.32) 
   };
 }
 
-function downsample(samples, sourceRate, targetRate) {
+function downsample(samples: Samples, sourceRate: number, targetRate: number): Samples {
   const ratio = sourceRate / targetRate;
   const audio = new Float32Array(Math.floor(samples.length / ratio));
   for (let i = 0; i < audio.length; i++) {
@@ -126,7 +129,7 @@ function downsample(samples, sourceRate, targetRate) {
   return audio;
 }
 
-function onsetBands(samples, sampleRate) {
+function onsetBands(samples: Samples, sampleRate: number) {
   const rate = Math.min(8000, sampleRate);
   const audio = downsample(samples, sampleRate, rate);
   const n = 512;
@@ -157,7 +160,7 @@ function onsetBands(samples, sampleRate) {
   return { bands, frameRate };
 }
 
-function correlations(onsets, maxLag) {
+function correlations(onsets: Float64Array, maxLag: number) {
   const mean = onsets.reduce((sum, value) => sum + value, 0) / onsets.length;
   const centered = onsets.map(value => value - mean);
   const result = new Float64Array(maxLag + 1);
@@ -177,7 +180,7 @@ function correlations(onsets, maxLag) {
   return result;
 }
 
-export function estimateTempo(samples, sampleRate, { minBpm, maxBpm }) {
+export function estimateTempo(samples: Samples, sampleRate: number, { minBpm, maxBpm }: StudioConfig['analysis']): TempoCandidate[] {
   if (samples.length < 2.5 * sampleRate || signalStats(samples).rms < 0.0002) return [];
   const { bands, frameRate } = onsetBands(samples, sampleRate);
   const minLag = Math.floor(60 * frameRate / maxBpm);
@@ -190,7 +193,7 @@ export function estimateTempo(samples, sampleRate, { minBpm, maxBpm }) {
     scores[lag] = (perBand[0] + perBand[1] + perBand[2]) / 3;
   }
 
-  const candidates = [];
+  const candidates: TempoCandidate[] = [];
   for (let lag = minLag; lag <= maxLag; lag++) {
     const score = scores[lag];
     if (score < 0.21 || score <= scores[lag - 1] || score < scores[lag + 1]) continue;
@@ -206,7 +209,7 @@ export function estimateTempo(samples, sampleRate, { minBpm, maxBpm }) {
     return multiple >= 2 && Math.abs(ratio - multiple) < 0.055 && faster.score >= 0.77 * item.score;
   }));
   independent.sort((a, b) => b.score - a.score);
-  const distinct = [];
+  const distinct: TempoCandidate[] = [];
   for (const item of independent) {
     if (item.score >= 0.67 * independent[0].score &&
         distinct.every(other => Math.abs(item.bpm / other.bpm - 1) > 0.055)) distinct.push(item);
@@ -215,15 +218,15 @@ export function estimateTempo(samples, sampleRate, { minBpm, maxBpm }) {
   return distinct;
 }
 
-export function suggestPreset(result, config) {
+export function suggestPreset(result: { window: SpectrumWindow; stats: SignalStats; tempos: TempoCandidate[] }, config: StudioConfig): string | null {
   if (result.stats.rms < 0.002) return null;
   const tone = result.window.components[0]?.hz;
   const periodic = result.tempos.length > 0;
   if (!tone && !periodic) return null;
   const options = config.presets.filter(preset => preset.match.periodic === periodic);
-  const distance = preset => {
+  const distance = (preset: Preset) => {
     const toneError = tone ? Math.abs(Math.log2(tone / preset.match.toneHz)) : 0;
-    const { bpm, beats, bassHits, accentHits } = preset.settings;
+    const { bpm, beats, bassHits, accentHits } = presetState(config, preset).settings;
     const pulseRates = [bpm, bpm * bassHits / beats, bpm * accentHits / beats];
     let tempoError = 0;
     for (const { bpm: estimate } of result.tempos) {

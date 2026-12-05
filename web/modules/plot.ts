@@ -1,4 +1,8 @@
-export function waveformOverview(samples, columns = 1400) {
+import type { PlotMode, Samples, SignalRecord, WaveformOverview } from './types.ts';
+
+type Tick = [position: number, label: string];
+
+export function waveformOverview(samples: Samples, columns = 1400): WaveformOverview {
   const size = Math.min(columns, samples.length);
   const lower = new Float32Array(size);
   const upper = new Float32Array(size);
@@ -17,7 +21,7 @@ export function waveformOverview(samples, columns = 1400) {
   return { lower, upper };
 }
 
-function chart(canvas) {
+function chart(canvas: HTMLCanvasElement) {
   const bounds = canvas.getBoundingClientRect();
   if (!bounds.width || !bounds.height) return null;
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -29,10 +33,11 @@ function chart(canvas) {
   }
 
   const context = canvas.getContext('2d');
+  if (!context) return null;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, bounds.width, bounds.height);
   const css = getComputedStyle(canvas);
-  const color = name => css.getPropertyValue('--' + name).trim();
+  const color = (name: string) => css.getPropertyValue('--' + name).trim();
   return {
     context,
     left: 42,
@@ -47,7 +52,9 @@ function chart(canvas) {
   };
 }
 
-function axes(area, xTicks, yTicks) {
+type Chart = NonNullable<ReturnType<typeof chart>>;
+
+function axes(area: Chart, xTicks: Tick[], yTicks: Tick[]) {
   const { context: ctx, left, top, width, height } = area;
   ctx.font = '10px ui-monospace, monospace';
   ctx.lineWidth = 1;
@@ -76,21 +83,21 @@ function axes(area, xTicks, yTicks) {
   }
 }
 
-function waveform(area, record, detail, playhead, scopeSeconds, showFit) {
+function waveform(area: Chart, record: SignalRecord, detail: boolean, playhead: number | null, scopeSeconds: number, showFit: boolean) {
   const { context: ctx, left, top, width, height } = area;
   const seconds = record.samples.length / record.sampleRate;
   const span = detail ? Math.min(scopeSeconds, seconds - record.cursor) : seconds;
   const start = detail ? record.cursor : 0;
   const amp = Math.max(0.12, Math.ceil(record.stats.peak * 10) / 10);
-  const x = time => left + width * (time - start) / span;
-  const y = value => top + height * (0.5 - 0.5 * value / amp);
+  const x = (time: number) => left + width * (time - start) / span;
+  const y = (value: number) => top + height * (0.5 - 0.5 * value / amp);
   if (!detail) {
     const visibleWidth = width * record.window.seconds / span;
     ctx.fillStyle = area.wash;
     ctx.fillRect(x(record.cursor), top, Math.min(visibleWidth, width), height);
   }
 
-  const ticks = Array.from({ length: 5 }, (_, i) => [i / 4, (start + span * i / 4).toFixed(detail ? 2 : 1) + 's']);
+  const ticks = Array.from({ length: 5 }, (_, i): Tick => [i / 4, (start + span * i / 4).toFixed(detail ? 2 : 1) + 's']);
   axes(area, ticks, [[0, amp.toFixed(1)], [0.5, '0'], [1, '−' + amp.toFixed(1)]]);
   ctx.beginPath();
   ctx.strokeStyle = area.line;
@@ -140,15 +147,15 @@ function waveform(area, record, detail, playhead, scopeSeconds, showFit) {
   }
 }
 
-function spectrum(area, { window, sampleRate }) {
+function spectrum(area: Chart, { window, sampleRate }: SignalRecord) {
   const { context: ctx, left, top, width, height } = area;
   const low = 25;
   const high = Math.min(14000, sampleRate / 2);
   const octaves = Math.log2(high / low);
   if (octaves <= 0) return;
-  const x = hz => Math.log2(hz / low) / octaves;
+  const x = (hz: number) => Math.log2(hz / low) / octaves;
   const freqTicks = [30, 100, 300, 1000, 3000, 10000].filter(hz => hz < high)
-    .map(hz => [x(hz), hz >= 1000 ? hz / 1000 + 'k' : String(hz)]);
+    .map((hz): Tick => [x(hz), hz >= 1000 ? hz / 1000 + 'k' : String(hz)]);
   axes(area, freqTicks, [[0, '0'], [.25, '−24'], [.5, '−48'], [.75, '−72'], [1, '−96']]);
   ctx.beginPath();
   ctx.moveTo(left, top + height);
@@ -167,7 +174,7 @@ function spectrum(area, { window, sampleRate }) {
   ctx.stroke();
 }
 
-export function drawSignal(canvas, record, mode, playhead, scopeSeconds, showFit) {
+export function drawSignal(canvas: HTMLCanvasElement, record: SignalRecord | null, mode: PlotMode, playhead: number | null, scopeSeconds: number, showFit: boolean) {
   const area = chart(canvas);
   if (!area) return;
   if (!record) {
