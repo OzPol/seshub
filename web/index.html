@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A sound lab for synthesizing loops and analyzing audio clips.">
+  <title>Sideband · Seshub</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="Sideband home">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        <span>Seshub</span>
+      </a>
+      <button id="theme" class="button small" type="button">Dark mode</button>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Sideband</h1>
+      <p>Build layered loops and explore the signals behind them.</p>
+    </div>
+
+    <section class="premix-section" aria-labelledby="premix-title">
+      <h2 id="premix-title">Premixes</h2>
+      <div id="presets" class="preset-grid"></div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel studio" aria-labelledby="studio-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="studio-title">Studio</h2>
+            <p id="active-preset" class="subtle"></p>
+          </div>
+          <output id="mix-length" class="duration">—</output>
+        </div>
+        <div class="transport">
+          <button id="play-mix" class="button play primary" type="button" disabled>
+            <span aria-hidden="true" class="play-mark"></span><span id="play-mix-label">Play mix</span>
+          </button>
+          <label class="check"><input id="loop" type="checkbox" checked><span>Loop</span></label>
+          <button id="download" class="button" type="button" disabled>Save WAV</button>
+        </div>
+
+        <div id="quick-controls" class="quick-controls"></div>
+        <div class="rhythm">
+          <div class="section-heading"><h3>Rhythm</h3><span id="cycle-info" class="subtle"></span></div>
+          <div id="pulse-map"></div>
+        </div>
+
+        <div class="section-heading"><h3>Mixer</h3><button id="reset" class="text-button" type="button">Reset mix</button></div>
+        <div id="layers" class="mixer"></div>
+        <details class="advanced">
+          <summary>Advanced controls</summary>
+          <div id="advanced-controls" class="advanced-controls"></div>
+        </details>
+        <p id="studio-status" class="status" role="status"></p>
+      </section>
+
+      <section class="panel analyzer" aria-labelledby="analyzer-title">
+        <div class="panel-heading">
+          <div>
+            <h2 id="analyzer-title">Signal analyzer</h2>
+            <p id="signal-source" class="subtle">Studio mix</p>
+          </div>
+          <div class="segmented" role="group" aria-label="Signal source">
+            <button id="view-mix" type="button" aria-pressed="true">Mix</button>
+            <button id="view-clip" type="button" aria-pressed="false" disabled>Clip</button>
+          </div>
+        </div>
+
+        <div class="source-row">
+          <input id="clip-input" type="file" accept="audio/*,video/*,.wav,.mp3,.m4a,.aac,.ogg,.opus,.flac,.mp4,.mov,.webm" hidden>
+          <button id="upload" class="button small" type="button">Upload clip</button>
+          <button id="mic" class="button small" type="button"><span class="record-mark" aria-hidden="true"></span><span id="mic-label">Record mic</span></button>
+          <button id="play-clip" class="button small" type="button" hidden>Play clip</button>
+        </div>
+        <p id="clip-status" class="status" role="status"></p>
+
+        <div class="scope">
+          <div class="scope-head">
+            <div class="segmented" role="group" aria-label="Plot view">
+              <button type="button" data-plot="wave" aria-pressed="true">Waveform</button>
+              <button type="button" data-plot="scope" aria-pressed="false">Detail</button>
+              <button type="button" data-plot="spectrum" aria-pressed="false">Spectrum</button>
+            </div>
+            <label id="fit-control" class="check fit-control" hidden><input id="show-fit" type="checkbox" checked><span>Show fit</span></label>
+            <span id="plot-units" class="units">Amplitude</span>
+          </div>
+          <canvas id="plot" role="img" aria-label="Amplitude versus time"></canvas>
+        </div>
+
+        <label class="scrub" for="window-start">
+          <span>Analysis window</span>
+          <input id="window-start" type="range" min="0" max="0" step="0.01" value="0" disabled>
+          <output id="window-time">0.00 s</output>
+        </label>
+
+        <dl class="measurements">
+          <div><dt id="tempo-label">Tempo</dt><dd id="tempo-value">—</dd></div>
+          <div><dt>Dominant tone</dt><dd id="tone-value">—</dd></div>
+          <div><dt>Peak level</dt><dd id="peak-value">—</dd></div>
+        </dl>
+
+        <div class="wave-model">
+          <div class="section-heading"><h3>Wave equation</h3><span id="model-label" class="subtle">Selected window</span></div>
+          <div id="equation" class="equation" aria-label="Sinusoidal approximation"></div>
+          <p id="equation-note" class="subtle">Three-tone approximation. Time is in seconds from the window start.</p>
+        </div>
+        <div id="suggestion" class="suggestion" hidden>
+          <div><strong id="suggestion-name"></strong><p class="subtle">Closest premix by tempo and tone.</p></div>
+          <button id="apply-suggestion" class="button small" type="button">Load premix</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <noscript><p class="startup-error">Seshub needs JavaScript to synthesize and analyze audio.</p></noscript>
+</body>
+</html>

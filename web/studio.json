@@ -1,0 +1,55 @@
+{
+  "audio": {"sampleRate": 44100, "seed": 17, "ceiling": 0.89, "rootHz": 129},
+  "capture": {"maxSeconds": 30, "maxBytes": 67108864},
+  "analysis": {"minBpm": 50, "maxBpm": 190, "scopeSeconds": 0.14},
+  "controls": [
+    {"id":"bpm","label":"Tempo","min":50,"max":190,"step":1,"value":120,"unit":"BPM"},
+    {"id":"seconds","label":"Target length","min":6,"max":60,"step":1,"value":24,"unit":"s"},
+    {"id":"bassHits","label":"Bass hits","min":1,"max":12,"step":1,"value":4},
+    {"id":"accentHits","label":"Accent hits","min":1,"max":12,"step":1,"value":3},
+    {"id":"beats","label":"Quarter notes per cycle","min":2,"max":8,"step":0.5,"value":3},
+    {"id":"bassHz","label":"Bass resonance","min":55,"max":175,"step":1,"value":129,"unit":"Hz"},
+    {"id":"flutterHz","label":"Shimmer flutter","min":0,"max":24,"step":0.5,"value":8,"unit":"Hz"},
+    {"id":"level","label":"Mix level","min":0,"max":100,"step":1,"value":100,"unit":"%"}
+  ],
+  "layerLevels": {"max": 150, "enabled": 75},
+  "layers": [
+    {"id":"bass","label":"Bass pulse","detail":"Damped oscillator","color":"jade","kind":"hits","control":"bassHits","voice":"bass","rms":0.124,"level":100,"pickup":{"voice":"pickup","offset":-0.08333333333333333,"gain":0.7}},
+    {"id":"accent","label":"Cross rhythm","detail":"Offset percussion","color":"ochre","kind":"hits","control":"accentHits","voice":"accent","rms":0.058,"level":100},
+    {"id":"pad","label":"Chord pad","detail":"Sustained harmonics","color":"iris","kind":"tones","rms":0.034,"level":100,
+      "partials":[[174.6,0.86,0.2],[349.2,0.5,0.7],[523.8,0.19,1.3],[175.42,0.17,0.2],[221,0.70,2.2],[442,0.41,2.7],[663,0.15,3.3],[221.82,0.14,2.2],[261.6,1,-1.2],[523.2,0.58,-0.7],[784.8,0.22,-0.1],[262.42,0.2,-1.2]],
+      "swellSeconds":12,"swellDepth":0.24,"beatDepth":0.11,"transpose":true},
+    {"id":"shimmer","label":"Shimmer","detail":"Amplitude modulation","color":"ocean","kind":"tones","rms":0.01,"level":100,
+      "partials":[[990.9,1,0],[1324.3,0.85,0.9],[1658.7,0.38,2.6],[1994.2,0.31,1.7],[2336.4,0.22,3.8]],
+      "swellSeconds":12,"swellDepth":0.34,"flutterControl":"flutterHz","flutterDepth":0.38},
+    {"id":"noise","label":"Brown noise","detail":"Low-pass noise","color":"teal","kind":"noise","rms":0.085,"level":0,"cutoffHz":85}
+  ],
+  "voices": {
+    "bass":{"seconds":0.42,"partials":[
+      {"ratio":1,"drop":15,"tau":0.008,"gain":1,"attack":0.006,"decay":0.064},
+      {"ratio":2,"drop":30,"tau":0.008,"gain":0.32,"phase":0.3,"attack":0.002,"decay":0.023},
+      {"ratio":3,"drop":45,"tau":0.008,"gain":0.19,"phase":0.7,"attack":0.001,"decay":0.02},
+      {"ratio":4,"drop":60,"tau":0.008,"gain":0.16,"phase":0.4,"attack":0.001,"decay":0.017},
+      {"hz":69,"drop":37,"tau":0.018,"gain":0.087,"attack":0.009,"decay":0.065}
+    ],"noise":{"lowHz":730,"highHz":1550,"gain":0.1,"attack":0.001,"decay":0.013}},
+    "accent":{"seconds":0.34,"partials":[
+      {"ratio":1,"drop":18,"tau":0.005,"gain":0.58,"phase":1.5,"attack":0.004,"decay":0.024},
+      {"ratio":1.8,"drop":32,"tau":0.005,"gain":0.36,"phase":0.5,"attack":0.001,"decay":0.016},
+      {"ratio":3.6,"drop":64,"tau":0.005,"gain":0.2,"phase":1,"attack":0.001,"decay":0.016},
+      {"hz":57,"drop":88,"tau":0.023,"gain":0.24,"attack":0.007,"decay":0.062}
+    ],"noise":{"lowHz":800,"highHz":2350,"gain":0.044,"attack":0.0006,"decay":0.009}},
+    "pickup":{"seconds":0.33,"partials":[
+      {"ratio":0.985,"drop":10,"tau":0.009,"gain":0.63,"attack":0.007,"decay":0.034},
+      {"ratio":1.97,"drop":20,"tau":0.009,"gain":0.27,"phase":0.4,"attack":0.002,"decay":0.019},
+      {"hz":63,"drop":42,"tau":0.018,"gain":0.23,"attack":0.011,"decay":0.069}
+    ]}
+  },
+  "presets": [
+    {"id":"four-three","name":"Four against three","tag":"4:3","color":"jade","detail":"Deep pulse, held chords and flutter.","settings":{"bpm":120,"beats":3,"bassHits":4,"accentHits":3},"patterns":{"bass":[[0,0.56],[0.25,1],[0.5,0.98],[0.75,1]],"accent":[[0,1],[0.3333333333333333,0.94],[0.6666666666666666,0.98]]},"match":{"toneHz":129,"periodic":true}},
+    {"id":"five-four","name":"Five against four","tag":"5:4","color":"iris","detail":"Interlocking hits with a slower shimmer.","settings":{"bpm":104,"beats":4,"bassHits":5,"accentHits":4,"bassHz":108,"flutterHz":6},"mix":{"accent":65,"pad":90,"shimmer":80},"match":{"toneHz":108,"periodic":true}},
+    {"id":"seven-eight","name":"Seven eighths","tag":"7/8","color":"ochre","detail":"An uneven 2 + 2 + 3 grouping.","settings":{"bpm":112,"beats":3.5,"bassHits":3,"accentHits":4,"bassHz":115,"flutterHz":5},"mix":{"accent":54,"pad":72,"shimmer":48},"patterns":{"bass":[[0,1],[0.2857142857142857,0.92],[0.5714285714285714,0.88]],"accent":[[0.14285714285714285,0.68],[0.42857142857142855,0.76],[0.7142857142857143,0.62],[0.8571428571428571,0.48]]},"match":{"toneHz":115,"periodic":true}},
+    {"id":"steady-focus","name":"Steady focus","tag":"4/4","color":"ocean","detail":"A straight pulse with a soft pad.","settings":{"bpm":90,"beats":4,"bassHits":4,"accentHits":2,"bassHz":98,"flutterHz":4},"mix":{"bass":66,"accent":38,"pad":105,"shimmer":22,"noise":14},"match":{"toneHz":98,"periodic":true}},
+    {"id":"slow-drift","name":"Slow drift","tag":"3/4","color":"teal","detail":"A slow pulse and a wider chord bed.","settings":{"bpm":72,"beats":3,"bassHits":3,"accentHits":1,"bassHz":89,"flutterHz":2},"mix":{"bass":42,"accent":20,"pad":130,"shimmer":36,"noise":14},"match":{"toneHz":89,"periodic":true}},
+    {"id":"brown-bed","name":"Brown noise bed","tag":"Noise","color":"teal","detail":"Low-frequency texture with a faint chord.","settings":{"bpm":80,"beats":4},"mix":{"bass":0,"accent":0,"pad":36,"shimmer":0,"noise":78},"match":{"toneHz":85,"periodic":false}}
+  ]
+}
