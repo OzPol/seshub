@@ -21,9 +21,11 @@ Run `npm run typecheck` and `npm test` for the TypeScript and DSP checks. For lo
 
 ## Studio
 
-- **Premixes** include four-against-three, five-against-four, 7/8, straight and slow focus mixes, and a brown-noise bed. Each is an editable listening preset.
+- **Premixes** include polyrhythms, organ swells, felt piano, close vocal harmonies, glass arpeggios, chamber textures, and dark lo-fi. Each is an editable listening preset.
+- **Effects** include stereo reverb, vocal clarity EQ, sidechain ducking, rotary speaker modulation, and a bitcrusher. Advanced controls cover swing, note transposition, low-pass cutoff, echo, and a playback crossfade.
+- **Saved mixes** store your named settings in this browser profile. Load or play them from the list. Export timestamped JSON for backup or import on another device. Save WAV exports the rendered audio separately.
 - **Capture** accepts local audio or video and analyzes up to 30 seconds. Common inputs include WAV, MP3, M4A, FLAC, MP4, and WebM where the browser supports the container and codec.
-- **Analyzer** shows a waveform, time detail, FFT spectrum, peak level, and possible tempos. Use a tempo estimate or load the suggested built-in premix to begin a new mix. Audio stays in the browser.
+- **Analyzer** shows the waveform, time detail, FFT spectrum, and sinusoidal fit for both a generated mix and a captured clip. Follow playback tracks the moving analysis window. Use a clip tempo estimate or suggested premix to begin a new mix. Audio stays in the browser.
 
 Edit [studio.json](web/studio.json) to add presets, adjust defaults, or tune voice definitions. The [studio guide](docs/studio.md) describes the signal models and modules. The [Python reference](python/polyrhythm_synth.py) contains the earlier NumPy synthesizer for the original 4:3 loop.
 

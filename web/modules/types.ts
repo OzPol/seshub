@@ -1,6 +1,12 @@
-export type SettingKey = 'bpm' | 'seconds' | 'bassHits' | 'accentHits' | 'beats' | 'bassHz' | 'flutterHz' | 'level';
+export type SettingKey = 'bpm' | 'seconds' | 'bassHits' | 'accentHits' | 'beats' | 'bassHz' | 'flutterHz' | 'level'
+  | 'swing' | 'transpose' | 'cutoffHz' | 'echo' | 'room' | 'transitionMs'
+  | 'reverbOn' | 'reverbProfile' | 'reverbSize' | 'reverbWidth' | 'reverbDamp' | 'reverbLowCut' | 'reverbHighCut'
+  | 'clarityOn' | 'clarityProfile' | 'clarity' | 'presence'
+  | 'duckOn' | 'duckProfile' | 'duckAmount' | 'duckBeats'
+  | 'rotaryOn' | 'rotaryTreble' | 'rotaryBass' | 'rotaryBalance' | 'rotaryMix'
+  | 'crushOn' | 'crushBits' | 'crushRate';
 export type Settings = Record<SettingKey, number>;
-export type Hit = readonly [position: number, strength: number];
+export type Hit = readonly [position: number, strength: number, voice?: string];
 
 interface LayerBase {
   id: string;
@@ -34,7 +40,27 @@ export interface NoiseLayer extends LayerBase {
   cutoffHz: number;
 }
 
-export type Layer = HitLayer | ToneLayer | NoiseLayer;
+export interface NoteScore {
+  voice: string;
+  notes: readonly (readonly [start: number, length: number, midi: number, strength: number])[];
+}
+
+export interface ScoreLayer extends LayerBase {
+  kind: 'score';
+  score: NoteScore;
+}
+
+export interface NoteVoice {
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
+  partials: readonly (readonly [ratio: number, gain: number, damping?: number])[];
+  vibrato?: { hz: number; depth: number };
+  formants?: readonly (readonly [hz: number, width: number, gain: number])[];
+}
+
+export type Layer = HitLayer | ToneLayer | NoiseLayer | ScoreLayer;
 
 interface PartialOscillator {
   hz?: number;
@@ -60,8 +86,10 @@ export interface Preset {
   color: string;
   detail: string;
   settings: Partial<Settings>;
+  phraseCycles?: number;
   mix?: Record<string, number>;
   patterns?: Record<string, readonly Hit[]>;
+  scores?: Record<string, NoteScore>;
   match: { toneHz: number; periodic: boolean };
 }
 
@@ -73,6 +101,7 @@ interface Control {
   step: number;
   value: number;
   unit?: string;
+  choices?: readonly (readonly [value: number, label: string])[];
 }
 
 export interface StudioConfig {
@@ -83,6 +112,13 @@ export interface StudioConfig {
   layerLevels: { max: number; enabled: number };
   layers: Layer[];
   voices: Record<string, PercussionVoice>;
+  noteVoices: Record<string, NoteVoice>;
+  effects: {
+    echoBeats: number;
+    echoWeights: number[];
+    roomTaps: readonly (readonly [seconds: number, gain: number])[];
+    rack: { id: string; label: string; toggle: SettingKey; controls: SettingKey[] }[];
+  };
   presets: Preset[];
 }
 
@@ -91,6 +127,8 @@ export interface MixState {
   levels: Record<string, number>;
   muted: Record<string, boolean>;
   presetId: string;
+  phraseCycles: number;
+  scores: Record<string, NoteScore>;
 }
 
 export interface Timing {
@@ -101,10 +139,12 @@ export interface Timing {
 }
 
 export type Samples = Float32Array<ArrayBuffer>;
+export type Stereo = readonly [left: Samples, right: Samples];
 
 export interface AudioClip {
   samples: Samples;
   sampleRate: number;
+  stereo?: Stereo;
   originalSeconds?: number;
 }
 

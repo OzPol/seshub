@@ -12,6 +12,7 @@ interface PlaybackOptions {
   loop: boolean;
   offset?: number;
   volume?: number;
+  fadeSeconds?: number;
   onEnd?: () => void;
 }
 
@@ -41,19 +42,20 @@ export class Transport {
     return source.loop ? elapsed % buffer.duration : Math.min(elapsed, buffer.duration);
   }
 
-  play({ samples, sampleRate }: AudioClip, { loop, offset = 0, volume = 0.8, onEnd }: PlaybackOptions) {
-    this.stop();
+  play({ samples, sampleRate, stereo }: AudioClip, { loop, offset = 0, volume = 0.8, fadeSeconds = 0.015, onEnd }: PlaybackOptions) {
+    this.stop(Math.max(0.025, fadeSeconds));
     const context = this.context;
     if (!context) throw new Error('Open the audio context before playing.');
-    const buffer = context.createBuffer(1, samples.length, sampleRate);
-    buffer.copyToChannel(samples, 0);
+    const channels = stereo ?? [samples];
+    const buffer = context.createBuffer(channels.length, samples.length, sampleRate);
+    channels.forEach((channel, index) => buffer.copyToChannel(channel, index));
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffer;
     source.loop = loop;
     source.connect(gain).connect(context.destination);
     gain.gain.setValueAtTime(0, context.currentTime);
-    gain.gain.linearRampToValueAtTime(volume, context.currentTime + 0.015);
+    gain.gain.linearRampToValueAtTime(volume, context.currentTime + fadeSeconds);
     source.onended = () => {
       source.disconnect();
       gain.disconnect();
@@ -67,14 +69,15 @@ export class Transport {
     this.playing = { source, gain, buffer, offset: begin, began: context.currentTime };
   }
 
-  stop() {
+  stop(fadeSeconds = 0.025) {
     if (!this.playing || !this.context) return;
     const { source, gain } = this.playing;
     this.playing = null;
     const now = this.context.currentTime;
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setTargetAtTime(0, now, 0.005);
-    source.stop(now + 0.025);
+    if (typeof gain.gain.cancelAndHoldAtTime === 'function') gain.gain.cancelAndHoldAtTime(now);
+    else gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(0, now, fadeSeconds / 5);
+    source.stop(now + fadeSeconds);
   }
 }
 

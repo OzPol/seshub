@@ -14,25 +14,58 @@ export function mountControls(
   onMute: (id: string, muted: boolean) => void,
   onPreset: (id: string) => void
 ) {
-  const rangeInputs = new Map<SettingKey, { input: HTMLInputElement; value: HTMLOutputElement }>();
+  const rangeInputs = new Map<SettingKey, { input: HTMLInputElement | HTMLSelectElement; value?: HTMLOutputElement }>();
+  const effectSwitches = new Map<SettingKey, { input: HTMLInputElement; panel: HTMLElement }>();
+  const effectTargets = new Map<SettingKey, HTMLDivElement>();
   const layerInputs = new Map<string, { row: HTMLDivElement; enabled: HTMLInputElement; input: HTMLInputElement; value: HTMLOutputElement }>();
   const presets = new Map<string, HTMLButtonElement>();
   const quickIds = new Set(['bpm', 'seconds']);
   const quick = document.getElementById('quick-controls');
   const advanced = document.getElementById('advanced-controls');
+  const rack = document.getElementById('effects-rack');
+  for (const effect of config.effects.rack) {
+    const panel = el('section', 'effect-unit');
+    const title = el('h3', '', effect.label);
+    const header = el('div', 'section-heading');
+    const enabled = el('input');
+    enabled.type = 'checkbox';
+    enabled.id = 'control-' + effect.toggle;
+    enabled.setAttribute('aria-label', 'Enable ' + effect.label.toLowerCase());
+    enabled.addEventListener('change', () => onChange(effect.toggle, enabled.checked ? 1 : 0));
+    const label = el('label', 'check effect-switch');
+    label.append(enabled, el('span', '', 'On'));
+    header.append(title, label);
+    const controls = el('div', 'effect-controls');
+    panel.append(header, controls);
+    rack?.append(panel);
+    effectSwitches.set(effect.toggle, { input: enabled, panel });
+    for (const id of effect.controls) effectTargets.set(id, controls);
+  }
   for (const field of config.controls) {
+    if (effectSwitches.has(field.id)) continue;
     const label = el('label', 'range-card');
     const header = el('span', 'range-label');
-    const input = el('input');
-    input.type = 'range';
+    const input = field.choices ? el('select') : el('input');
     input.id = 'control-' + field.id;
-    Object.assign(input, { min: field.min, max: field.max, step: field.step, value: field.value });
-    const value = el('output');
-    value.htmlFor.value = input.id;
-    header.append(el('span', '', field.label), value);
+    header.append(el('span', '', field.label));
+    let value: HTMLOutputElement | undefined;
+    if (input instanceof HTMLSelectElement) {
+      for (const [number, caption] of field.choices ?? []) {
+        const option = el('option', '', caption);
+        option.value = String(number);
+        input.append(option);
+      }
+    } else {
+      input.type = 'range';
+      Object.assign(input, { min: field.min, max: field.max, step: field.step });
+      value = el('output');
+      value.htmlFor.value = input.id;
+      header.append(value);
+    }
+    input.value = String(field.value);
     label.append(header, input);
-    input.addEventListener('input', () => onChange(field.id, input.valueAsNumber));
-    (quickIds.has(field.id) ? quick : advanced)?.append(label);
+    input.addEventListener('input', () => onChange(field.id, Number(input.value)));
+    (effectTargets.get(field.id) ?? (quickIds.has(field.id) ? quick : advanced))?.append(label);
     rangeInputs.set(field.id, { input, value });
   }
 
@@ -75,7 +108,11 @@ export function mountControls(
       if (!control) continue;
       const { input, value } = control;
       input.value = String(state.settings[field.id]);
-      value.textContent = input.value + (field.unit ? ' ' + field.unit : '');
+      if (value) value.textContent = input.value + (field.unit ? ' ' + field.unit : '');
+    }
+    for (const [id, { input, panel }] of effectSwitches) {
+      input.checked = state.settings[id] === 1;
+      panel.dataset.active = String(input.checked);
     }
     for (const layer of config.layers) {
       const control = layerInputs.get(layer.id);

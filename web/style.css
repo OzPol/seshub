@@ -212,6 +212,28 @@ input[type="range"]:disabled { cursor: default; }
 .advanced { margin-top: 11px; }
 .advanced summary { cursor: pointer; color: var(--accent); font-size: .85rem; font-weight: 620; }
 .advanced-controls { margin-top: 10px; }
+.effects-rack { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.effect-unit { min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 9px; }
+.effect-unit[data-active="true"] { border-color: var(--accent); }
+.effect-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.effect-controls .range-card { padding: 5px 6px; }
+.effect-controls .range-label { flex-wrap: wrap; }
+.effect-controls select { width: 100%; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 5px; font: inherit; font-size: .8rem; }
+.effect-switch { font-size: .74rem; }
+.saved-panel { border-top: 1px solid var(--border); padding-top: 10px; }
+.saved-list { display: grid; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
+.saved-list:empty { display: none; }
+.saved-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 7px; }
+.saved-meta { min-width: 0; overflow-wrap: anywhere; }
+.saved-meta strong { display: block; font-size: .84rem; }
+.saved-import, #saved-empty { margin-top: 8px; }
+.window-controls { margin-bottom: 9px; }
+.follow { padding: 0; font-size: .77rem; }
+dialog { width: min(92vw, 480px); color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 16px; }
+dialog::backdrop { background: #121c19a8; }
+.save-form { display: grid; gap: 9px; }
+.save-form input { min-width: 0; width: 100%; color: var(--ink); background: var(--surface-soft); border: 1px solid var(--border-strong); border-radius: 7px; padding: 8px; }
+#settings-filename { overflow-wrap: anywhere; }
 .status { min-height: 1.19em; color: var(--quiet); font-size: .77rem; margin-top: 6px; }
 .status[data-error="true"] { color: var(--hazard); }
 
@@ -284,6 +306,7 @@ input[type="range"]:disabled { cursor: default; }
   .preset { padding: 8px; }
   .preset strong { font-size: .78rem; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
+  .effects-rack { grid-template-columns: minmax(0, 1fr); }
   #plot { height: 195px; }
 }
 @media (max-width: 365px) {
