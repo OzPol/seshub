@@ -1,37 +1,56 @@
-import { encodeWav, presetState, rhythmPattern, trackTiming } from './modules/synth.js';
-import { Transport, decodeClip, startMicrophone } from './modules/audio.js';
-import { drawSignal, waveformOverview } from './modules/plot.js';
-import { mountControls, showRhythm } from './modules/controls.js';
+import type {
+  AudioClip, DspRequests, DspResponse, DspResults, DspTask, MixState,
+  PlotMode, Recording, SettingKey, SignalRecord, SignalSource, StudioConfig
+} from './modules/types.ts';
+import { encodeWav, presetState, rhythmPattern, trackTiming } from './modules/synth.ts';
+import { Transport, decodeClip, startMicrophone } from './modules/audio.ts';
+import { drawSignal, waveformOverview } from './modules/plot.ts';
+import { mountControls, showRhythm } from './modules/controls.ts';
 
-const byId = id => document.getElementById(id);
-const plot = byId('plot');
+const byId = <ElementType extends HTMLElement = HTMLElement>(id: string): ElementType => {
+  const element = document.getElementById(id);
+  if (!element) throw new Error('Missing studio control: ' + id);
+  return element as ElementType;
+};
+const button = (id: string) => byId<HTMLButtonElement>(id);
+const input = (id: string) => byId<HTMLInputElement>(id);
+const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
+const plot = byId<HTMLCanvasElement>('plot');
 const transport = new Transport();
-const records = { mix: null, clip: null };
+const records: Record<SignalSource, SignalRecord | null> = { mix: null, clip: null };
 const offsets = { mix: 0, clip: 0 };
-let config;
-let state;
-let syncControls;
-let view = 'mix';
-let plotMode = 'wave';
-let playing = null;
+let config: StudioConfig;
+let state: MixState;
+let syncControls: (state: MixState) => void;
+let view: SignalSource = 'mix';
+let plotMode: PlotMode = 'wave';
+let playing: SignalSource | null = null;
 let playRequest = 0;
 let renderVersion = 0;
-let renderTimer;
-let recorder;
-let captureKind;
+let renderTimer: ReturnType<typeof setTimeout> | undefined;
+let recorder: Recording | null = null;
+let captureKind: 'upload' | 'mic' | null = null;
 let modified = false;
-let worker;
+let worker: Worker;
 
-const pending = new Map();
+interface PendingRequest {
+  type: DspTask;
+  resolve: (response: DspResults[DspTask]) => void;
+  reject: (error: Error) => void;
+}
+
+const pending = new Map<number, PendingRequest>();
 let requestId = 0;
 
 function startWorker() {
   worker = new Worker(new URL('./modules/worker.js', import.meta.url), { type: 'module' });
-  worker.onmessage = ({ data }) => {
+  worker.onmessage = ({ data }: MessageEvent<DspResponse>) => {
     const request = pending.get(data.id);
     pending.delete(data.id);
-    if (data.error) request?.reject(new Error(data.error));
-    else request?.resolve(data);
+    if (!request) return;
+    if ('error' in data) request.reject(new Error(data.error));
+    else if (data.type === request.type) request.resolve(data);
+    else request.reject(new Error('The audio worker returned an unexpected result.'));
   };
   worker.onerror = () => {
     for (const job of pending.values()) job.reject(new Error('The audio worker could not run.'));
@@ -39,15 +58,15 @@ function startWorker() {
   };
 }
 
-function analyze(type, data) {
+function analyze<Task extends DspTask>(type: Task, data: DspRequests[Task]): Promise<DspResults[Task]> {
   const id = ++requestId;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject });
+  return new Promise<DspResults[Task]>((resolve, reject) => {
+    pending.set(id, { type, resolve: result => resolve(result as DspResults[Task]), reject });
     worker.postMessage({ ...data, id, type });
   });
 }
 
-function status(id, message, error = false) {
+function status(id: string, message: string, error = false) {
   const node = byId(id);
   node.textContent = message;
   node.dataset.error = String(error);
@@ -55,12 +74,14 @@ function status(id, message, error = false) {
 
 function loadTheme() {
   const key = 'sideband-theme';
-  const button = byId('theme');
+  const button = byId<HTMLButtonElement>('theme');
   let mode = 'light';
   try { mode = localStorage.getItem(key) === 'dark' ? 'dark' : 'light'; } catch {}
   const display = () => {
     document.documentElement.dataset.theme = mode;
-    button.textContent = mode === 'dark' ? 'Light mode' : 'Dark mode';
+    const label = mode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    button.setAttribute('aria-label', label);
+    button.title = label;
   };
   button.addEventListener('click', () => {
     mode = mode === 'dark' ? 'light' : 'dark';
@@ -71,30 +92,30 @@ function loadTheme() {
   display();
 }
 
-const activePreset = () => config.presets.find(preset => preset.id === state.presetId);
-const secs = value => value.toFixed(2) + ' s';
-const dB = value => value ? (20 * Math.log10(value)).toFixed(1) + ' dBFS' : 'Silence';
+const activePreset = () => config.presets.find(preset => preset.id === state.presetId) ?? config.presets[0];
+const secs = (value: number) => value.toFixed(2) + ' s';
+const dB = (value: number) => value ? (20 * Math.log10(value)).toFixed(1) + ' dBFS' : 'Silence';
 
-function addOverview(data) {
+function addOverview(data: AudioClip & Pick<SignalRecord, 'window' | 'stats' | 'name' | 'tempos' | 'suggestion'>): SignalRecord {
   return { ...data, overview: waveformOverview(data.samples), cursor: data.window.startSeconds };
 }
 
 function redraw() {
   const playhead = playing === view ? transport.position() : null;
-  drawSignal(plot, records[view], plotMode, playhead, config?.analysis.scopeSeconds ?? 0.14, byId('show-fit').checked);
+  drawSignal(plot, records[view], plotMode, playhead, config?.analysis.scopeSeconds ?? 0.14, input('show-fit').checked);
 }
 
 function playButtons() {
   const active = playing === 'mix';
-  byId('play-mix').dataset.playing = String(active);
+  button('play-mix').dataset.playing = String(active);
   byId('play-mix-label').textContent = active ? 'Pause mix' : 'Play mix';
-  byId('play-mix').disabled = !records.mix || captureKind === 'mic';
-  byId('play-clip').textContent = playing === 'clip' ? 'Pause clip' : 'Play clip';
-  byId('play-clip').hidden = view !== 'clip' || !records.clip;
-  byId('play-clip').disabled = Boolean(captureKind);
+  button('play-mix').disabled = !records.mix || captureKind === 'mic';
+  button('play-clip').textContent = playing === 'clip' ? 'Pause clip' : 'Play clip';
+  button('play-clip').hidden = view !== 'clip' || !records.clip;
+  button('play-clip').disabled = Boolean(captureKind);
 }
 
-function drawEquation(record) {
+function drawEquation(record: SignalRecord | null) {
   const node = byId('equation');
   node.replaceChildren();
   const components = record?.window.components ?? [];
@@ -114,12 +135,12 @@ function drawEquation(record) {
   }
 }
 
-function showMeasurements(record) {
+function showMeasurements(record: SignalRecord | null) {
   const tempo = byId('tempo-value');
   tempo.replaceChildren();
   byId('tempo-label').textContent = view === 'mix' ? 'Tempo' : 'Tempo estimates';
   if (view === 'mix') tempo.textContent = state ? state.settings.bpm + ' BPM' : '—';
-  else if (record?.tempos.length) {
+  else if (record?.tempos?.length) {
     for (const { bpm } of record.tempos) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -140,15 +161,15 @@ function showMeasurements(record) {
 function showSignal() {
   const record = records[view];
   byId('view-mix').setAttribute('aria-pressed', String(view === 'mix'));
-  byId('view-clip').setAttribute('aria-pressed', String(view === 'clip'));
-  byId('view-clip').disabled = !records.clip;
+  button('view-clip').setAttribute('aria-pressed', String(view === 'clip'));
+  button('view-clip').disabled = !records.clip;
   byId('signal-source').textContent = record
     ? (view === 'mix' ? 'Studio mix' : record.name) + ' · ' + secs(record.samples.length / record.sampleRate)
     : 'Studio mix';
-  const cursor = byId('window-start');
+  const cursor = input('window-start');
   cursor.disabled = !record;
-  cursor.max = record ? Math.max(0, record.samples.length / record.sampleRate - record.window.seconds) : 0;
-  cursor.value = record?.cursor ?? 0;
+  cursor.max = String(record ? Math.max(0, record.samples.length / record.sampleRate - record.window.seconds) : 0);
+  cursor.value = String(record?.cursor ?? 0);
   byId('window-time').textContent = secs(Number(cursor.value));
   showMeasurements(record);
 
@@ -171,14 +192,14 @@ function showMixer() {
   })));
 }
 
-function playRecord(key, position = 0, selectView = true) {
+function playRecord(key: SignalSource, position = 0, selectView = true) {
   const record = records[key];
   if (!record) return;
   const duration = record.samples.length / record.sampleRate;
   playing = key;
   if (selectView) view = key;
   transport.play(record, {
-    loop: key === 'mix' && byId('loop').checked,
+    loop: key === 'mix' && input('loop').checked,
     offset: position % duration,
     onEnd: () => {
       offsets[key] = 0;
@@ -199,7 +220,7 @@ function stopAudio(remember = true) {
   redraw();
 }
 
-async function togglePlay(key) {
+async function togglePlay(key: SignalSource) {
   if (playing === key) {
     stopAudio();
     return;
@@ -211,14 +232,14 @@ async function togglePlay(key) {
     await transport.unlock();
     if (request === playRequest) playRecord(key, offsets[key]);
   } catch (error) {
-    status(key === 'mix' ? 'studio-status' : 'clip-status', error.message, true);
+    status(key === 'mix' ? 'studio-status' : 'clip-status', errorMessage(error), true);
   }
 }
 
 function queueRender(immediate = false) {
   const revision = ++renderVersion;
   clearTimeout(renderTimer);
-  byId('download').disabled = true;
+  button('download').disabled = true;
   renderTimer = setTimeout(async () => {
     status('studio-status', 'Rendering mix…');
     try {
@@ -229,9 +250,9 @@ function queueRender(immediate = false) {
       if (position !== null) playRecord('mix', position, false);
       showSignal();
       status('studio-status', '');
-      byId('download').disabled = false;
+      button('download').disabled = false;
     } catch (error) {
-      if (revision === renderVersion) status('studio-status', error.message, true);
+      if (revision === renderVersion) status('studio-status', errorMessage(error), true);
     }
   }, immediate ? 0 : 110);
 }
@@ -242,38 +263,41 @@ function updateMixer() {
   queueRender();
 }
 
-function selectPreset(id) {
-  state = presetState(config, config.presets.find(item => item.id === id));
+function selectPreset(id: string) {
+  const preset = config.presets.find(item => item.id === id);
+  if (!preset) return;
+  state = presetState(config, preset);
   modified = false;
   showMixer();
   queueRender(true);
 }
 
-function changeSetting(id, value) {
+function changeSetting(id: SettingKey, value: number) {
   const definition = config.controls.find(field => field.id === id);
+  if (!definition) return;
   state.settings[id] = Math.max(definition.min, Math.min(definition.max, value));
   updateMixer();
 }
 
-function selectPlot(mode) {
+function selectPlot(mode: PlotMode) {
   const labels = { wave: 'Amplitude', scope: 'Amplitude', spectrum: 'dBFS · Hz' };
   plotMode = mode;
   byId('plot-units').textContent = labels[mode];
   byId('fit-control').hidden = mode !== 'scope';
   plot.setAttribute('aria-label', mode === 'spectrum' ? 'Signal spectrum versus frequency' : 'Signal amplitude versus time');
   plot.dataset.interactive = String(mode === 'wave');
-  for (const button of document.querySelectorAll('[data-plot]')) {
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-plot]')) {
     button.setAttribute('aria-pressed', String(button.dataset.plot === mode));
   }
   redraw();
 }
 
 let windowRequest = 0;
-async function inspectAt(seconds) {
+async function inspectAt(seconds: number) {
   const record = records[view];
   if (!record) return;
-  const cursor = byId('window-start');
-  cursor.value = seconds;
+  const cursor = input('window-start');
+  cursor.value = String(seconds);
   const frame = Math.round(Number(cursor.value) * record.sampleRate);
   const startSeconds = frame / record.sampleRate;
   const sampleCount = Math.round(0.32 * record.sampleRate);
@@ -292,19 +316,19 @@ async function inspectAt(seconds) {
     showMeasurements(record);
     redraw();
   } catch (error) {
-    status('clip-status', error.message, true);
+    status('clip-status', errorMessage(error), true);
   }
 }
 
-function captureState(kind) {
+function captureState(kind: typeof captureKind) {
   captureKind = kind;
-  byId('upload').disabled = Boolean(kind);
-  byId('mic').disabled = Boolean(kind && !recorder);
-  byId('mic').dataset.recording = String(Boolean(recorder));
+  button('upload').disabled = Boolean(kind);
+  button('mic').disabled = Boolean(kind && !recorder);
+  button('mic').dataset.recording = String(Boolean(recorder));
   playButtons();
 }
 
-async function readClip(data, name) {
+async function readClip(data: AudioClip, name: string) {
   status('clip-status', 'Measuring the signal…');
   const result = await analyze('analyze', { config, samples: data.samples, sampleRate: data.sampleRate });
   records.clip = addOverview({ ...data, ...result, name });
@@ -312,11 +336,11 @@ async function readClip(data, name) {
   view = 'clip';
   showSignal();
   const duration = data.samples.length / data.sampleRate;
-  const clipped = data.originalSeconds - duration > 0.1;
+  const clipped = (data.originalSeconds ?? duration) - duration > 0.1;
   status('clip-status', clipped ? 'Analyzed the first ' + secs(duration) + ' of the clip.' : 'Clip analyzed locally.');
 }
 
-async function openClip(file) {
+async function openClip(file: File | undefined) {
   if (!file || captureKind) return;
   stopAudio();
   captureState('upload');
@@ -326,7 +350,7 @@ async function openClip(file) {
     const clip = await decodeClip(file, context, config.capture, message => status('clip-status', message));
     await readClip(clip, file.name);
   } catch (error) {
-    status('clip-status', error.message, true);
+    status('clip-status', errorMessage(error), true);
   } finally {
     captureState(null);
   }
@@ -334,7 +358,7 @@ async function openClip(file) {
 
 async function recordClip() {
   if (recorder) {
-    byId('mic').disabled = true;
+    button('mic').disabled = true;
     recorder.stop();
     return;
   }
@@ -342,7 +366,7 @@ async function recordClip() {
   stopAudio();
   captureState('mic');
   status('clip-status', 'Requesting microphone access…');
-  let timer;
+  let timer: ReturnType<typeof setInterval> | undefined;
   try {
     const context = await transport.unlock();
     recorder = await startMicrophone(context, config.capture.maxSeconds);
@@ -362,7 +386,8 @@ async function recordClip() {
     if (data.samples.length < data.sampleRate * 0.15) throw new Error('Record a little longer to inspect the signal.');
     await readClip(data, 'Microphone recording');
   } catch (error) {
-    const message = error.name === 'NotAllowedError' ? 'Microphone access was denied.' : error.message;
+    const message = error instanceof DOMException && error.name === 'NotAllowedError'
+      ? 'Microphone access was denied.' : errorMessage(error);
     status('clip-status', message, true);
   } finally {
     clearInterval(timer);
@@ -373,10 +398,12 @@ async function recordClip() {
 }
 
 function bindActions() {
-  byId('play-mix').addEventListener('click', () => togglePlay('mix'));
-  byId('play-clip').addEventListener('click', () => togglePlay('clip'));
-  byId('download').addEventListener('click', () => {
-    const { samples, sampleRate } = records.mix;
+  button('play-mix').addEventListener('click', () => togglePlay('mix'));
+  button('play-clip').addEventListener('click', () => togglePlay('clip'));
+  button('download').addEventListener('click', () => {
+    const mix = records.mix;
+    if (!mix) return;
+    const { samples, sampleRate } = mix;
     const url = URL.createObjectURL(new Blob([encodeWav(samples, sampleRate)], { type: 'audio/wav' }));
     const link = document.createElement('a');
     link.href = url;
@@ -385,38 +412,41 @@ function bindActions() {
     setTimeout(() => URL.revokeObjectURL(url), 3000);
   });
   byId('reset').addEventListener('click', () => selectPreset(state.presetId));
-  byId('loop').addEventListener('change', () => {
+  input('loop').addEventListener('change', () => {
     if (playing === 'mix') playRecord('mix', transport.position(), false);
   });
-  for (const key of ['mix', 'clip']) {
+  for (const key of ['mix', 'clip'] as const) {
     byId('view-' + key).addEventListener('click', () => { view = key; showSignal(); });
   }
-  for (const button of document.querySelectorAll('[data-plot]')) {
-    button.addEventListener('click', () => selectPlot(button.dataset.plot));
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-plot]')) {
+    button.addEventListener('click', () => selectPlot(button.dataset.plot as PlotMode));
   }
-  byId('show-fit').addEventListener('change', redraw);
-  byId('window-start').addEventListener('input', event => {
-    const value = event.target.valueAsNumber;
-    if (records[view]) records[view].cursor = value;
+  input('show-fit').addEventListener('change', redraw);
+  input('window-start').addEventListener('input', event => {
+    const value = input('window-start').valueAsNumber;
+    const record = records[view];
+    if (record) record.cursor = value;
     byId('window-time').textContent = secs(value);
     redraw();
   });
-  byId('window-start').addEventListener('change', event => inspectAt(event.target.valueAsNumber));
+  input('window-start').addEventListener('change', () => inspectAt(input('window-start').valueAsNumber));
   plot.addEventListener('pointerup', event => {
-    if (plotMode !== 'wave' || !records[view]) return;
+    const record = records[view];
+    if (plotMode !== 'wave' || !record) return;
     const proportion = (event.offsetX - 42) / (plot.clientWidth - 56);
-    inspectAt(proportion * records[view].samples.length / records[view].sampleRate);
+    inspectAt(proportion * record.samples.length / record.sampleRate);
   });
-  byId('upload').addEventListener('click', () => {
+  button('upload').addEventListener('click', () => {
     transport.unlock().catch(() => {});
-    byId('clip-input').click();
+    input('clip-input').click();
   });
-  byId('clip-input').addEventListener('change', event => {
-    const file = event.target.files[0];
-    event.target.value = '';
+  input('clip-input').addEventListener('change', () => {
+    const field = input('clip-input');
+    const file = field.files?.[0];
+    field.value = '';
     openClip(file);
   });
-  byId('mic').addEventListener('click', recordClip);
+  button('mic').addEventListener('click', recordClip);
   byId('apply-suggestion').addEventListener('click', () => {
     const id = records.clip?.suggestion;
     if (!id) return;
@@ -431,7 +461,7 @@ async function main() {
   loadTheme();
   const response = await fetch(new URL('./studio.json', import.meta.url));
   if (!response.ok) throw new Error('The studio configuration could not load.');
-  config = await response.json();
+  config = await response.json() as StudioConfig;
   startWorker();
   syncControls = mountControls(config, changeSetting, (id, level) => {
     state.levels[id] = level;
@@ -448,7 +478,7 @@ async function main() {
   selectPreset(config.presets[0].id);
   new ResizeObserver(redraw).observe(plot);
   let lastDraw = 0;
-  const animate = time => {
+  const animate = (time: number) => {
     if (playing === view && time - lastDraw >= 32) {
       redraw();
       lastDraw = time;
@@ -458,4 +488,4 @@ async function main() {
   requestAnimationFrame(animate);
 }
 
-main().catch(error => status('studio-status', error.message, true));
+main().catch(error => status('studio-status', errorMessage(error), true));

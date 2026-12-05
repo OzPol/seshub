@@ -1,11 +1,33 @@
-const modules = new WeakMap();
+import type { AudioClip, Recording, Samples, StudioConfig } from './types.ts';
+
+interface ActiveAudio {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  buffer: AudioBuffer;
+  offset: number;
+  began: number;
+}
+
+interface PlaybackOptions {
+  loop: boolean;
+  offset?: number;
+  volume?: number;
+  onEnd?: () => void;
+}
+
+interface CaptureHandle {
+  promise: Promise<AudioClip>;
+  stop(): void;
+}
+
+const modules = new WeakMap<AudioContext, Promise<void>>();
 
 export class Transport {
-  context = null;
-  playing = null;
+  context: AudioContext | null = null;
+  playing: ActiveAudio | null = null;
 
   async unlock() {
-    const Context = window.AudioContext || window.webkitAudioContext;
+    const Context = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Context) throw new Error('This browser has no Web Audio support.');
     this.context ??= new Context();
     if (this.context.state !== 'running') await this.context.resume();
@@ -13,15 +35,16 @@ export class Transport {
   }
 
   position() {
-    if (!this.playing) return 0;
+    if (!this.playing || !this.context) return 0;
     const { began, offset, buffer, source } = this.playing;
     const elapsed = this.context.currentTime - began + offset;
     return source.loop ? elapsed % buffer.duration : Math.min(elapsed, buffer.duration);
   }
 
-  play({ samples, sampleRate }, { loop, offset = 0, volume = 0.8, onEnd }) {
+  play({ samples, sampleRate }: AudioClip, { loop, offset = 0, volume = 0.8, onEnd }: PlaybackOptions) {
     this.stop();
     const context = this.context;
+    if (!context) throw new Error('Open the audio context before playing.');
     const buffer = context.createBuffer(1, samples.length, sampleRate);
     buffer.copyToChannel(samples, 0);
     const source = context.createBufferSource();
@@ -45,7 +68,7 @@ export class Transport {
   }
 
   stop() {
-    if (!this.playing) return;
+    if (!this.playing || !this.context) return;
     const { source, gain } = this.playing;
     this.playing = null;
     const now = this.context.currentTime;
@@ -55,7 +78,7 @@ export class Transport {
   }
 }
 
-function downmix(buffer, maxSeconds) {
+function downmix(buffer: AudioBuffer, maxSeconds: number): AudioClip {
   const frames = Math.min(buffer.length, Math.round(maxSeconds * buffer.sampleRate));
   const samples = new Float32Array(frames);
   for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
@@ -65,7 +88,7 @@ function downmix(buffer, maxSeconds) {
   return { samples, sampleRate: buffer.sampleRate, originalSeconds: buffer.duration };
 }
 
-async function captureSource(context, source, maxSeconds) {
+async function captureSource(context: AudioContext, source: AudioNode, maxSeconds: number): Promise<CaptureHandle> {
   if (!context.audioWorklet) throw new Error('Audio capture requires HTTPS or localhost.');
   if (!modules.has(context)) {
     const module = context.audioWorklet.addModule(new URL('./pcm-worklet.js', import.meta.url));
@@ -78,8 +101,8 @@ async function captureSource(context, source, maxSeconds) {
   });
   const mute = context.createGain();
   mute.gain.value = 0;
-  const promise = new Promise((resolve, reject) => {
-    recorder.port.onmessage = event => resolve({ samples: event.data, sampleRate: context.sampleRate });
+  const promise = new Promise<AudioClip>((resolve, reject) => {
+    recorder.port.onmessage = (event: MessageEvent<Samples>) => resolve({ samples: event.data, sampleRate: context.sampleRate });
     recorder.onprocessorerror = () => reject(new Error('Audio capture stopped unexpectedly.'));
   }).finally(() => {
     source.disconnect();
@@ -93,7 +116,7 @@ async function captureSource(context, source, maxSeconds) {
   return { promise, stop };
 }
 
-export async function startMicrophone(context, seconds) {
+export async function startMicrophone(context: AudioContext, seconds: number): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia) {
     throw new Error('Microphone recording requires HTTPS or localhost.');
   }
@@ -113,15 +136,15 @@ export async function startMicrophone(context, seconds) {
   }
 }
 
-async function decodeThroughMedia(file, context, seconds, onStatus) {
+async function decodeThroughMedia(file: File, context: AudioContext, seconds: number, onStatus: (message: string) => void): Promise<AudioClip> {
   const media = document.createElement('video');
   media.playsInline = true;
   media.preload = 'auto';
   const url = URL.createObjectURL(file);
-  let capture;
-  let timer;
+  let capture: CaptureHandle | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const ready = new Promise((resolve, reject) => {
+    const ready = new Promise<Event>((resolve, reject) => {
       media.addEventListener('loadedmetadata', resolve, { once: true });
       media.addEventListener('error', () => reject(new Error('Media decoding is unavailable.')), { once: true });
       timer = setTimeout(() => reject(new Error('Media loading timed out.')), 6000);
@@ -148,10 +171,10 @@ async function decodeThroughMedia(file, context, seconds, onStatus) {
   }
 }
 
-export async function decodeClip(file, context, { maxSeconds, maxBytes }, onStatus) {
+export async function decodeClip(file: File, context: AudioContext, { maxSeconds, maxBytes }: StudioConfig['capture'], onStatus: (message: string) => void): Promise<AudioClip> {
   if (file.size > maxBytes) throw new Error(`Choose a clip under ${Math.floor(maxBytes / 1048576)} MB.`);
   if (!file.size) throw new Error('This file is empty.');
-  let result;
+  let result: AudioClip;
   try {
     result = downmix(await context.decodeAudioData(await file.arrayBuffer()), maxSeconds);
   } catch {

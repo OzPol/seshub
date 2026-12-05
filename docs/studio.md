@@ -25,12 +25,14 @@ The equation card fits three sinusoidal components in the selected 320 ms window
 | Path | Responsibility |
 | --- | --- |
 | `web/studio.json` | Controls, layer defaults, oscillator recipes, premixes, and capture limits |
-| `web/modules/synth.js` | Deterministic synthesis, cycle timing, mixing, and PCM WAV encoding |
-| `web/modules/analysis.js` | Spectrum, sinusoid estimates, tempo candidates, and preset suggestion |
-| `web/modules/audio.js` | Playback, audio and video decoding, and microphone capture |
-| `web/modules/pcm-worklet.js` | Capture mono PCM and release it at the clip limit or on stop |
-| `web/modules/worker.js` | Run synthesis and analysis outside the interface thread |
-| `web/modules/controls.js` and `plot.js` | Configuration-driven controls and canvas plots |
+| `web/modules/types.ts` | Studio configuration, audio records, and worker messages |
+| `web/modules/synth.ts` | Deterministic synthesis, cycle timing, mixing, and PCM WAV encoding |
+| `web/modules/analysis.ts` | Spectrum, sinusoid estimates, tempo candidates, and preset suggestion |
+| `web/modules/audio.ts` | Playback, audio and video decoding, and microphone capture |
+| `web/modules/pcm-worklet.ts` | Capture mono PCM and release it at the clip limit or on stop |
+| `web/modules/worker.ts` | Run synthesis and analysis outside the interface thread |
+| `web/modules/controls.ts` and `plot.ts` | Configuration-driven controls and canvas plots |
+| `.github/workflows/pages.yml` | Check the TypeScript build and publish its static files to Pages |
 | `python/polyrhythm_synth.py` | Original offline Python synthesis reference |
 
 To add a premix, give it a unique ID, label, rhythm tag, settings, and optional layer mix. A preset can also specify fractional hit positions and strengths for an uneven grouping. Changing a hit count in the studio regenerates an evenly spaced pattern for that layer.
